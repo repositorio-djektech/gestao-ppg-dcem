@@ -58,6 +58,10 @@ vi.mock('@/services/coautores-programa', () => ({
   coautoresProgramaService: { listarTodos: () => Promise.resolve([]) },
 }))
 vi.mock('@/services/qualis', () => ({ qualisService: { list: () => Promise.resolve([]) } }))
+vi.mock('@/services/projetos-pesquisa', () => ({
+  projetosPesquisaService: { list: () => Promise.resolve([]) },
+  listarParticipacoesProjetos: () => Promise.resolve([]),
+}))
 vi.mock('@/lib/supabase/client', () => ({ supabase: { from: () => ({}), auth: {} } }))
 
 import Publicacoes from './Publicacoes'

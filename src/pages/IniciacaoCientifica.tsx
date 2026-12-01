@@ -10,7 +10,10 @@ import { FlaskConical } from 'lucide-react'
 import type { IniciacaoCientifica, Docente, Discente, ProjetoPesquisa } from '@/types/database'
 import { DocenteNome } from '@/components/docentes/DocenteNome'
 
-import { campoLinhaVinculada } from '@/components/crud/campos-extras'
+import {
+  campoLinhaVinculada,
+  campoProjetoVinculadoDoDocente,
+} from '@/components/crud/campos-extras'
 import { exibirPeriodoMesAno } from '@/lib/datas/mes-ano'
 import { aplicarInicioNoForm } from '@/lib/iniciacao/datas'
 const emptyForm = {
@@ -240,22 +243,7 @@ export default function IniciacaoCientificaPage() {
         })),
       placeholder: 'Selecione o docente orientador...',
     },
-    {
-      key: 'projeto_id',
-      label: 'Projeto de Pesquisa Vinculado (Opcional)',
-      type: 'select',
-      options: [
-        { label: '— Sem vínculo com projeto específico —', value: '' },
-        ...projetos.map((p) => {
-          const anoRef = p.inicio ? p.inicio.slice(0, 4) : ''
-          return {
-            label: `${anoRef ? `[${anoRef}] ` : ''}${p.titulo.slice(0, 80)}${p.titulo.length > 80 ? '...' : ''}`,
-            value: String(p.id),
-          }
-        }),
-      ],
-      placeholder: 'Selecione o projeto...',
-    },
+    campoProjetoVinculadoDoDocente(['docente_orientador_id']),
     campoLinhaVinculada(),
     {
       key: 'titulo',

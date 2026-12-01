@@ -7,7 +7,7 @@ import { FiltroSegmentado } from '@/components/FiltroSegmentado'
 import {
   itemDoCurso,
   discenteNaSituacao,
-  OPCOES_FILTRO_CURSO,
+  OPCOES_FILTRO_CURSO_DISCENTE,
   OPCOES_FILTRO_SITUACAO_DISCENTE,
   type FiltroCurso,
   type FiltroSituacaoDiscente,
@@ -623,6 +623,7 @@ export default function Discentes() {
           { value: 'Mestrado', label: 'Mestrado' },
           { value: 'Doutorado', label: 'Doutorado' },
           { value: 'Pós-Doutorado', label: 'Pós-Doutorado' },
+          { value: 'Graduação', label: 'Graduação (aluno de IC)' },
         ],
         placeholder: 'Selecione o nível...',
         onValueChangeWithFormData: (val, currentData) =>
@@ -786,7 +787,7 @@ export default function Discentes() {
             <FiltroSegmentado<FiltroCurso>
               rotulo="Curso"
               valor={filtroCurso}
-              opcoes={OPCOES_FILTRO_CURSO}
+              opcoes={OPCOES_FILTRO_CURSO_DISCENTE}
               onChange={setFiltroCurso}
             />
             <FiltroSegmentado<FiltroSituacaoDiscente>

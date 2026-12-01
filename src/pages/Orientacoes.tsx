@@ -23,7 +23,10 @@ import {
 import { useAuth } from '@/hooks/use-auth'
 import { mapaIngressoPorDiscente, aplicarDiscenteNoForm } from '@/lib/orientacoes/inicio'
 import { OPCOES_TIPO_ORIENTACAO } from '@/lib/orientacoes/tipos'
-import { campoLinhaVinculada, campoProjetoVinculado } from '@/components/crud/campos-extras'
+import {
+  campoLinhaVinculada,
+  campoProjetoVinculadoDoDocente,
+} from '@/components/crud/campos-extras'
 import { aplicarSugestaoTermino } from '@/lib/orientacoes/previsao'
 import { compararNomes } from '@/lib/ordenacao'
 import { FiltroSegmentado } from '@/components/FiltroSegmentado'
@@ -275,7 +278,7 @@ export default function Orientacoes() {
         'Dissertação (mestrado) ou tese (doutorado); a produção do discente fica ligada a ele',
     },
     campoLinhaVinculada(),
-    campoProjetoVinculado(),
+    campoProjetoVinculadoDoDocente(['docente_id']),
     {
       key: 'cancelado',
       label: 'Cancelado',

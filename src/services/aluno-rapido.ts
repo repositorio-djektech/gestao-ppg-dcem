@@ -79,3 +79,35 @@ export async function cadastrarAlunoRapido(
   if (error || !data) throw new Error(error?.message || 'Não foi possível cadastrar o aluno.')
   return { id: data.id, nome: data.nome, tipo: 'discente' }
 }
+
+function normalizarNome(valor: string | null | undefined): string {
+  return (valor || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * Aluno ou egresso já cadastrado com o mesmo nome E o mesmo curso. Um registro por curso (D-35): a
+ * mesma pessoa pode ter o mestrado e o doutorado, então o homônimo de OUTRO curso não é duplicata.
+ * Cadastro sem curso informado (de um lado ou do outro) conta como possível duplicata.
+ */
+export function encontrarAlunoDuplicado(
+  nome: string,
+  tipoCurso: string | null | undefined,
+  ...listas: Array<Array<{ nome: string; tipo_curso?: string | null }>>
+): { nome: string; tipo_curso?: string | null } | undefined {
+  const chave = normalizarNome(nome)
+  const curso = normalizarNome(tipoCurso)
+  for (const lista of listas) {
+    const achado = lista.find((a) => {
+      if (normalizarNome(a.nome) !== chave) return false
+      const cursoA = normalizarNome(a.tipo_curso)
+      return !curso || !cursoA || cursoA === curso
+    })
+    if (achado) return achado
+  }
+  return undefined
+}

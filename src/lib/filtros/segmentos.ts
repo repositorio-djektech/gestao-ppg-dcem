@@ -24,7 +24,7 @@ export function normalizarCurso(valor: unknown): Curso | null {
   return null
 }
 
-export type FiltroCurso = 'todos' | 'Mestrado' | 'Doutorado' | 'sem_curso'
+export type FiltroCurso = 'todos' | 'Mestrado' | 'Doutorado' | 'sem_curso' | 'Graduação'
 
 export const OPCOES_FILTRO_CURSO: Array<{ valor: FiltroCurso; rotulo: string }> = [
   { valor: 'todos', rotulo: 'Todos' },
@@ -33,8 +33,25 @@ export const OPCOES_FILTRO_CURSO: Array<{ valor: FiltroCurso; rotulo: string }> 
   { valor: 'sem_curso', rotulo: 'Sem curso' },
 ]
 
-/** Item (discente ou egresso) do curso escolhido. "Sem curso" lista o que a coordenação precisa completar. */
+/** Discentes: além dos cursos do programa, o filtro da ficha de graduação (alunos de IC, D-44). */
+export const OPCOES_FILTRO_CURSO_DISCENTE: Array<{ valor: FiltroCurso; rotulo: string }> = [
+  ...OPCOES_FILTRO_CURSO,
+  { valor: 'Graduação', rotulo: 'Graduação (IC)' },
+]
+
+/** Ficha de graduação: o aluno de iniciação científica (D-44), que não é discente do programa. */
+export function ehGraduacao(tipoCurso: unknown): boolean {
+  return normalizar(tipoCurso) === 'graduacao'
+}
+
+/**
+ * Item (discente ou egresso) do curso escolhido. "Sem curso" lista o que a coordenação precisa
+ * completar. A ficha de graduação (IC) fica de fora de "Todos" e de "Sem curso": só aparece no
+ * filtro próprio (D-44), para não poluir a lista de mestrandos e doutorandos.
+ */
 export function itemDoCurso(tipoCurso: unknown, filtro: FiltroCurso): boolean {
+  if (ehGraduacao(tipoCurso)) return filtro === 'Graduação'
+  if (filtro === 'Graduação') return false
   if (filtro === 'todos') return true
   const curso = normalizarCurso(tipoCurso)
   if (filtro === 'sem_curso') return curso === null

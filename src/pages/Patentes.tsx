@@ -15,7 +15,7 @@ import {
 } from '@/components/impacto-social/SeletorImpactos'
 import {
   campoComprovantePdf,
-  campoProjetoVinculado,
+  campoProjetoVinculadoDoDocente,
   campoLinhaVinculada,
 } from '@/components/crud/campos-extras'
 
@@ -255,7 +255,7 @@ export default function PatentesPage() {
       placeholder: 'Ex: Maria Souza (egressa 2023); João Lima (discente)',
       helperText: 'Nomes e vínculo, como evidência para a avaliação.',
     },
-    campoProjetoVinculado(),
+    campoProjetoVinculadoDoDocente(['docentes_autores_ids']),
     campoLinhaVinculada(),
     campoComprovantePdf('patentes', 'Comprovante da Patente (PDF)'),
     {

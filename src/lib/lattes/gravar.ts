@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase/client'
 import { normalizarTitulo } from './dedupe'
 import { anoDeMesAno, normalizarMesAno } from '@/lib/datas/mes-ano'
 import { prepararDiscenteParaGravar } from '@/lib/discentes/status'
+import { ehTipoIniciacao } from '@/lib/orientacoes/tipos'
 import { normalizarNomePessoa, normalizarTituloAcademico } from '@/lib/normalizacao'
 
 /** O Lattes só traz o ano: vira fevereiro daquele ano (`AAAA-02`, D-29). Texto sem formato fica como está. */
@@ -12,6 +13,14 @@ function mesAnoDoLattes(valor: unknown): string {
 /** Chave de dedupe pelo ANO: o mês pode variar entre o que está no banco e o que o Lattes traz. */
 function anoParaChave(valor: unknown): string {
   return String(anoDeMesAno(valor) ?? valor ?? '')
+}
+
+/** Título gravado no texto de `observacoes` pelo import antigo (`Título: X | Co-orientador | ...`). */
+function tituloDeObservacoes(observacoes: string | null | undefined): string {
+  const m = /^Título:\s*(.*?)(?:\s*\|\s*(?:Co-orientador|Instituição:|Curso:|Fomento:)|$)/.exec(
+    (observacoes || '').trim(),
+  )
+  return m?.[1]?.trim() || ''
 }
 import type {
   LattesDocente,
@@ -48,6 +57,9 @@ export interface RelatorioGravacaoLattes {
     publicacoes_coautores: number
     orientadores_discentes: number
     disciplinas_docentes?: number
+    /** Vínculos docente↔patente e docente↔produção técnica gravados pelo import (D-27). */
+    patentes_docentes?: number
+    producao_tecnica_docentes?: number
     /** Linhas gravadas em projetos_participantes (D-33). */
     projetos_participantes?: number
   }
@@ -131,7 +143,11 @@ export interface ProjetoPesquisaParaGravar {
   link_comprovacao?: string | null
   observacoes?: string | null
   /** Equipe do projeto no Lattes, para registrar os docentes cadastrados como participantes (D-33). */
-  equipe?: Array<{ id_cnpq?: string | null; nome: string; responsavel?: boolean }>
+  equipe?: Array<{
+    id_cnpq?: string | null
+    nome: string
+    responsavel?: boolean
+  }>
   /** Dono do currículo: sempre vira participante (ou coordenador, se for o responsável). */
   importador_identificador?: string | null
   importador_nome?: string | null
@@ -160,6 +176,9 @@ export interface ProducaoTecnicaParaGravar {
   tipo: 'Software' | 'Patente' | 'Relatório'
   link_comprovacao?: string | null
   observacoes?: string | null
+  /** Dono do currículo (ID Lattes ou nome): vira o docente vinculado ao registro (D-27). */
+  docente_identificador?: string | null
+  docente_nome?: string | null
 }
 
 export interface PatenteParaGravar {
@@ -168,8 +187,13 @@ export interface PatenteParaGravar {
   autores: string
   inpi: string
   ano_referencia?: number | null
+  /** Ano de depósito (ou, sem ele, de concessão): alimenta DPPn/DPPi. */
+  ano_deposito?: number | null
   link_comprovacao?: string | null
   observacoes?: string | null
+  /** Dono do currículo (ID Lattes ou nome): vira o docente vinculado ao registro (D-27). */
+  docente_identificador?: string | null
+  docente_nome?: string | null
 }
 
 export interface EventoParaGravar {
@@ -375,6 +399,7 @@ export function converterLattesPremiacao(
  */
 export function converterLattesProducaoTecnica(
   pt: LattesProducaoTecnica,
+  docenteContexto?: { id_lattes?: string | null; nome?: string | null },
 ): ProducaoTecnicaParaGravar {
   let tipoDb: 'Software' | 'Patente' | 'Relatório' = 'Software'
   const tipoUpper = (pt.tipo || '').toUpperCase()
@@ -400,6 +425,8 @@ export function converterLattesProducaoTecnica(
     tipo: tipoDb,
     link_comprovacao: '',
     observacoes: obsPartes.join(' | '),
+    docente_identificador: docenteContexto?.id_lattes || docenteContexto?.nome || null,
+    docente_nome: docenteContexto?.nome || null,
   }
 }
 
@@ -407,7 +434,10 @@ export function converterLattesProducaoTecnica(
  * Converte LattesPatente para o formato da tabela patentes.
  * Status mapeado para 'Concessão' | 'Licenciamento' | 'Pendente'.
  */
-export function converterLattesPatente(pat: LattesPatente): PatenteParaGravar {
+export function converterLattesPatente(
+  pat: LattesPatente,
+  docenteContexto?: { id_lattes?: string | null; nome?: string | null },
+): PatenteParaGravar {
   let statusDb: 'Concessão' | 'Licenciamento' | 'Pendente' = 'Pendente'
   if (pat.ano_concessao) {
     statusDb = 'Concessão'
@@ -432,8 +462,11 @@ export function converterLattesPatente(pat: LattesPatente): PatenteParaGravar {
     autores: pat.autores ? pat.autores.trim() : '',
     inpi,
     ano_referencia: anoRef,
+    ano_deposito: pat.ano_deposito || pat.ano_concessao || null,
     link_comprovacao: '',
     observacoes: obsPartes.join(' | '),
+    docente_identificador: docenteContexto?.id_lattes || docenteContexto?.nome || null,
+    docente_nome: docenteContexto?.nome || null,
   }
 }
 
@@ -491,8 +524,15 @@ export function converterLattesEvento(
 export async function gravarDocentes(
   docentes: DocenteParaGravar[],
   client: SupabaseClientLike = (globalThis as any).__SUPABASE_CLIENT__ || supabase,
-): Promise<{ contagem: RelatorioContagemTabela; erros: RelatorioGravacaoLattes['erros'] }> {
-  const contagem: RelatorioContagemTabela = { inseridos: 0, atualizados: 0, ignorados: 0 }
+): Promise<{
+  contagem: RelatorioContagemTabela
+  erros: RelatorioGravacaoLattes['erros']
+}> {
+  const contagem: RelatorioContagemTabela = {
+    inseridos: 0,
+    atualizados: 0,
+    ignorados: 0,
+  }
   const erros: RelatorioGravacaoLattes['erros'] = []
 
   if (!docentes || docentes.length === 0) {
@@ -675,8 +715,15 @@ export async function gravarDocentes(
 export async function gravarPublicacoes(
   publicacoes: PublicacaoParaGravar[],
   client: SupabaseClientLike = (globalThis as any).__SUPABASE_CLIENT__ || supabase,
-): Promise<{ contagem: RelatorioContagemTabela; erros: RelatorioGravacaoLattes['erros'] }> {
-  const contagem: RelatorioContagemTabela = { inseridos: 0, atualizados: 0, ignorados: 0 }
+): Promise<{
+  contagem: RelatorioContagemTabela
+  erros: RelatorioGravacaoLattes['erros']
+}> {
+  const contagem: RelatorioContagemTabela = {
+    inseridos: 0,
+    atualizados: 0,
+    ignorados: 0,
+  }
   const erros: RelatorioGravacaoLattes['erros'] = []
 
   if (!publicacoes || publicacoes.length === 0) {
@@ -964,7 +1011,11 @@ async function atualizarLinha(
     .update(payload)
     .eq('id', id)
     .select('id')
-  if (error) return { ok: false, mensagem: error.message || 'Erro ao atualizar o registro.' }
+  if (error)
+    return {
+      ok: false,
+      mensagem: error.message || 'Erro ao atualizar o registro.',
+    }
   if (!data || data.length === 0) {
     return {
       ok: false,
@@ -978,6 +1029,59 @@ async function atualizarLinha(
 type MapasDocentes = {
   porIdLattes: Map<string, DocenteExistenteBanco>
   porNomeNormalizado: Map<string, DocenteExistenteBanco>
+}
+
+async function carregarMapasDocentes(client: SupabaseClientLike): Promise<MapasDocentes> {
+  const { data } = await (client as any).from('docentes').select('id, nome, id_lattes')
+  const porIdLattes = new Map<string, DocenteExistenteBanco>()
+  const porNomeNormalizado = new Map<string, DocenteExistenteBanco>()
+  for (const d of data || []) {
+    if (d.id_lattes) porIdLattes.set(String(d.id_lattes).trim(), d)
+    if (d.nome) porNomeNormalizado.set(normalizarTitulo(d.nome), d)
+  }
+  return { porIdLattes, porNomeNormalizado }
+}
+
+type TabelaVinculoRegistro = 'patentes_docentes' | 'producao_tecnica_docentes'
+
+/**
+ * Garante o vínculo registro↔docente (D-27). Sem ele o docente não enxerga a patente nem a
+ * produção técnica na própria tela. Idempotente: se já existe, não faz nada.
+ */
+async function garantirVinculoDocente(
+  client: SupabaseClientLike,
+  tabela: TabelaVinculoRegistro,
+  coluna: 'patente_id' | 'producao_tecnica_id',
+  registroId: number,
+  docenteId: number,
+): Promise<{ criado: boolean; erro?: string }> {
+  const { data: atuais, error: errSel } = await (client as any)
+    .from(tabela)
+    .select('id')
+    .eq(coluna, registroId)
+    .eq('docente_id', docenteId)
+  if (errSel) return { criado: false, erro: errSel.message || 'Erro ao consultar o vínculo.' }
+  if (atuais && atuais.length > 0) return { criado: false }
+  const { error } = await (client as any)
+    .from(tabela)
+    .insert([{ [coluna]: registroId, docente_id: docenteId }])
+  if (error) {
+    if (error.code === '23505') return { criado: false }
+    return { criado: false, erro: error.message || 'Erro ao gravar o vínculo com o docente.' }
+  }
+  return { criado: true }
+}
+
+/** Docente dono do currículo; o docente logado só vincula a si mesmo (a RLS não deixa outro). */
+function docenteParaVinculo(
+  identificadores: Array<string | null | undefined>,
+  mapas: MapasDocentes,
+  opcoes: OpcoesGravacao,
+): number | null {
+  const id = resolverDocente(identificadores, mapas)?.id ?? null
+  if (id === null) return null
+  if (opcoes.papelUsuario === 'docente' && opcoes.docenteIdUsuario !== id) return null
+  return id
 }
 
 /** Resolve um docente por ID Lattes e, depois, por nome, olhando todos os identificadores informados. */
@@ -1008,7 +1112,15 @@ export interface ExtrasDiscenteImportado {
   dataIngresso?: string | null
   docenteOrientadorId?: number | null
   orientadorNome?: string | null
+  /**
+   * Fichas sem tipo de curso que já têm iniciação gravada (cadastro antigo do import, anterior à
+   * D-44): são reaproveitadas como ficha de graduação em vez de gerar duplicata.
+   */
+  fichasIcLegadas?: Set<number>
 }
+
+/** Curso da ficha de discente criada para a iniciação científica (D-44). */
+export const TIPO_CURSO_GRADUACAO = 'Graduação'
 
 const TIPOS_CURSO_DISCENTE = ['Mestrado', 'Doutorado', 'Pós-Doutorado']
 
@@ -1038,14 +1150,47 @@ export async function resolverOuCriarDiscente(
   // doutorado em andamento, cada um na sua ficha. Cadastro antigo sem tipo de curso serve a qualquer
   // curso (e é completado); com tipo diferente, é outro curso e gera nova ficha.
   const doMesmoNome = cacheDiscentes.lista.filter((d) => normalizarTitulo(d.nome || '') === chave)
-  const existente = extras.tipoCurso
-    ? (doMesmoNome.find((d) => (d.tipo_curso || '').trim() === extras.tipoCurso) ??
-      doMesmoNome.find((d) => !(d.tipo_curso || '').trim()))
-    : doMesmoNome[0]
+  const ehGraduacao = extras.tipoCurso === TIPO_CURSO_GRADUACAO
+  let existente: DiscenteExistenteBanco | undefined
+  if (ehGraduacao) {
+    // D-44: a IC usa a ficha de GRADUAÇÃO. Nunca reaproveita a ficha de mestrado/doutorado do mesmo
+    // nome (antes a IC a marcava como Titulado). Só aceita ficha sem curso se for ficha antiga de IC.
+    existente =
+      doMesmoNome.find((d) => (d.tipo_curso || '').trim() === TIPO_CURSO_GRADUACAO) ??
+      doMesmoNome.find(
+        (d) => !(d.tipo_curso || '').trim() && (extras.fichasIcLegadas?.has(d.id) ?? false),
+      )
+  } else if (extras.tipoCurso) {
+    existente =
+      doMesmoNome.find((d) => (d.tipo_curso || '').trim() === extras.tipoCurso) ??
+      doMesmoNome.find((d) => !(d.tipo_curso || '').trim())
+  } else {
+    existente = doMesmoNome[0]
+  }
   if (existente) {
     // Completa o que o Lattes sabe e o cadastro ainda não: conclusão e nível. Melhor esforço.
     const completar: Record<string, unknown> = {}
-    if (extras.concluida && extras.anoConclusaoMesAno && !(existente.ano_conclusao || '').trim()) {
+    if (ehGraduacao) {
+      // Ficha de graduação: a conclusão é a da IC mais recente; IC em andamento reabre a ficha.
+      if (extras.concluida && extras.anoConclusaoMesAno) {
+        const atual = normalizarMesAno(existente.ano_conclusao) || ''
+        if (!atual || extras.anoConclusaoMesAno > atual) {
+          const prep = prepararDiscenteParaGravar({
+            status: 'em_andamento',
+            ano_conclusao: extras.anoConclusaoMesAno,
+          })
+          completar.ano_conclusao = prep.ano_conclusao
+          completar.status = prep.status
+        }
+      } else if (!extras.concluida && (existente.status || '') === 'titulado') {
+        completar.ano_conclusao = ''
+        completar.status = 'em_andamento'
+      }
+    } else if (
+      extras.concluida &&
+      extras.anoConclusaoMesAno &&
+      !(existente.ano_conclusao || '').trim()
+    ) {
       const prep = prepararDiscenteParaGravar({
         status: existente.status || 'em_andamento',
         ano_conclusao: extras.anoConclusaoMesAno,
@@ -1142,8 +1287,16 @@ export async function gravarOrientacoes(
   erros: RelatorioGravacaoLattes['erros']
   egressos: RelatorioContagemTabela
 }> {
-  const contagem: RelatorioContagemTabela = { inseridos: 0, atualizados: 0, ignorados: 0 }
-  const egressos: RelatorioContagemTabela = { inseridos: 0, atualizados: 0, ignorados: 0 }
+  const contagem: RelatorioContagemTabela = {
+    inseridos: 0,
+    atualizados: 0,
+    ignorados: 0,
+  }
+  const egressos: RelatorioContagemTabela = {
+    inseridos: 0,
+    atualizados: 0,
+    ignorados: 0,
+  }
   const erros: RelatorioGravacaoLattes['erros'] = []
 
   if (!orientacoes || orientacoes.length === 0) {
@@ -1153,7 +1306,9 @@ export async function gravarOrientacoes(
   // 1. Carrega orientações existentes
   const { data: existentesOri, error: errOri } = await (client as any)
     .from('orientacoes')
-    .select('id, docente_id, discente_id, tipo, inicio, status')
+    .select(
+      'id, docente_id, discente_id, tipo, inicio, fim, status, titulo_trabalho, observacoes, link_comprovacao, data_defesa, cancelado',
+    )
 
   if (errOri) {
     erros.push({
@@ -1232,12 +1387,43 @@ export async function gravarOrientacoes(
     discente_id: number | null
     tipo: string
     inicio: string
+    fim?: string | null
+    status?: string | null
+    titulo_trabalho?: string | null
+    observacoes?: string | null
+    link_comprovacao?: string | null
+    data_defesa?: string | null
+    cancelado?: boolean | null
   }
   const listaExistentesOri: OriExistente[] = existentesOri || []
   const mapaOriExistentes = new Map<string, OriExistente>()
+  // Orientações em andamento por docente+discente+tipo, para casar a concluída que chega sem início
+  const emAndamentoPorPar = new Map<string, OriExistente[]>()
+  const chaveOrientacao = (
+    docenteId: number | null | undefined,
+    discenteId: number | null | undefined,
+    tipo: string,
+    inicio: unknown,
+    titulo: string,
+  ) => {
+    const base = `${docenteId || 0}_${discenteId || 0}_${normalizarTitulo(tipo || '')}`
+    // D-44: o mesmo aluno pode ter várias IC com o mesmo orientador; o título as distingue (e o ano
+    // não, porque o ano do Lattes é o da conclusão e o cadastro pode ter o início real)
+    if (ehTipoIniciacao(tipo) && titulo) return `${base}_T_${normalizarTitulo(titulo)}`
+    return `${base}_${anoParaChave(inicio)}`
+  }
   for (const o of listaExistentesOri) {
-    const chave = `${o.docente_id || 0}_${o.discente_id || 0}_${normalizarTitulo(o.tipo || '')}_${anoParaChave(o.inicio)}`
-    mapaOriExistentes.set(chave, o)
+    const titulo = o.titulo_trabalho || tituloDeObservacoes(o.observacoes)
+    mapaOriExistentes.set(chaveOrientacao(o.docente_id, o.discente_id, o.tipo, o.inicio, titulo), o)
+    if (!o.cancelado && ['em_andamento', 'ativo'].includes(o.status || '')) {
+      const par = `${o.docente_id || 0}_${o.discente_id || 0}_${normalizarTitulo(o.tipo || '')}`
+      emAndamentoPorPar.set(par, [...(emAndamentoPorPar.get(par) || []), o])
+    }
+  }
+  // Fichas de discente sem curso que já têm iniciação gravada (ficha antiga de IC, D-44)
+  const fichasIcLegadas = new Set<number>()
+  for (const o of listaExistentesOri) {
+    if (o.discente_id && ehTipoIniciacao(o.tipo)) fichasIcLegadas.add(o.discente_id)
   }
 
   for (const ori of orientacoes) {
@@ -1253,7 +1439,12 @@ export async function gravarOrientacoes(
     const concluida = ori.status === 'concluido'
     const principal = ori.flag_orientador_principal !== false
     const mesConclusao = concluida ? mesConclusaoDaOrientacao(ori) : null
-    const tipoCurso = TIPOS_CURSO_DISCENTE.includes(tipoFinal) ? tipoFinal : ''
+    const iniciacao = ehTipoIniciacao(tipoFinal)
+    const tipoCurso = iniciacao
+      ? TIPO_CURSO_GRADUACAO
+      : TIPOS_CURSO_DISCENTE.includes(tipoFinal)
+        ? tipoFinal
+        : ''
 
     // Resolver discente_id
     let discenteId: number | null = ori.discente_id ?? null
@@ -1264,8 +1455,10 @@ export async function gravarOrientacoes(
           anoConclusaoMesAno: mesConclusao,
           tipoCurso,
           dataIngresso: concluida ? null : ori.inicio || null,
-          docenteOrientadorId: principal && docenteId ? docenteId : null,
-          orientadorNome: principal ? nomeDocente : '',
+          // IC não define o orientador do programa (o aluno é de graduação, D-44)
+          docenteOrientadorId: !iniciacao && principal && docenteId ? docenteId : null,
+          orientadorNome: !iniciacao && principal ? nomeDocente : '',
+          fichasIcLegadas,
         })
         if (resDisc) discenteId = resDisc.id
       } catch (e) {
@@ -1282,7 +1475,7 @@ export async function gravarOrientacoes(
 
     // Etapa R3: discente já cadastrado sem orientador passa a ter o docente como orientador,
     // preservando orientação já confirmada. D-11/H-02: coorientação nunca define o principal.
-    if (docenteId && discenteId && principal) {
+    if (docenteId && discenteId && principal && !iniciacao) {
       let discAtual: DiscenteExistenteBanco | undefined = cacheDiscentes.lista.find(
         (d) => d.id === discenteId,
       )
@@ -1321,8 +1514,22 @@ export async function gravarOrientacoes(
       : ori.ano_referencia
         ? mesAnoDoLattes(ori.ano_referencia)
         : ''
-    const chaveDedupe = `${docenteId || 0}_${discenteId || 0}_${normalizarTitulo(tipoFinal)}_${anoParaChave(inicioFinal)}`
-    const existente = mapaOriExistentes.get(chaveDedupe)
+    const tituloImportado = (ori.titulo_trabalho || '').trim()
+    const chaveDedupe = chaveOrientacao(
+      docenteId,
+      discenteId,
+      tipoFinal,
+      inicioFinal,
+      tituloImportado,
+    )
+    let existente = mapaOriExistentes.get(chaveDedupe)
+    // Concluída de mestrado/doutorado: o Lattes não traz o início, então a chave por ano não casa
+    // com a orientação em andamento já cadastrada. Se há uma só, é a mesma: conclui em vez de duplicar.
+    if (!existente && concluida && !iniciacao) {
+      const par = `${docenteId || 0}_${discenteId || 0}_${normalizarTitulo(tipoFinal)}`
+      const candidatas = emAndamentoPorPar.get(par) || []
+      if (candidatas.length === 1) existente = candidatas[0]
+    }
 
     const payload: Record<string, unknown> = {
       tipo: tipoFinal,
@@ -1333,14 +1540,40 @@ export async function gravarOrientacoes(
       discente_id: discenteId,
       link_comprovacao: ori.link_comprovacao || '',
       observacoes: ori.observacoes || '',
+      titulo_trabalho: tituloImportado,
       data_defesa: ori.data_defesa ?? null,
       flag_orientador_principal: ori.flag_orientador_principal ?? false,
     }
 
     let gravada = false
     if (existente) {
-      // UPDATE (confirmado)
-      const res = await atualizarLinha(client, 'orientacoes', existente.id, payload)
+      // UPDATE (confirmado). D-34: o que a coordenação ou o docente preencheu à mão não é
+      // sobrescrito; o Lattes só completa campos vazios (e conclui a orientação em andamento).
+      const vazio = (v: unknown) => !String(v ?? '').trim()
+      const atualizacao: Record<string, unknown> = {
+        tipo: payload.tipo,
+        docente_id: payload.docente_id,
+        discente_id: payload.discente_id,
+        flag_orientador_principal: payload.flag_orientador_principal,
+      }
+      if (vazio(existente.inicio)) atualizacao.inicio = payload.inicio
+      if (vazio(existente.fim) && !vazio(payload.fim)) atualizacao.fim = payload.fim
+      // Erro antigo do import: o ano de início gravado como término (fim = início) fazia a
+      // orientação em andamento virar concluída. O Lattes em andamento não tem término: corrige.
+      if (!concluida && !vazio(existente.fim) && existente.fim === existente.inicio) {
+        atualizacao.fim = ''
+        if (existente.status === 'concluido') atualizacao.status = 'em_andamento'
+      }
+      if (concluida && !existente.cancelado) atualizacao.status = payload.status
+      if (vazio(existente.observacoes) && !vazio(payload.observacoes))
+        atualizacao.observacoes = payload.observacoes
+      if (vazio(existente.titulo_trabalho) && tituloImportado)
+        atualizacao.titulo_trabalho = tituloImportado
+      if (vazio(existente.link_comprovacao) && !vazio(payload.link_comprovacao))
+        atualizacao.link_comprovacao = payload.link_comprovacao
+      if (!existente.data_defesa && payload.data_defesa)
+        atualizacao.data_defesa = payload.data_defesa
+      const res = await atualizarLinha(client, 'orientacoes', existente.id, atualizacao)
       if (!res.ok) {
         erros.push({
           tabela: 'orientacoes',
@@ -1406,7 +1639,11 @@ export async function gravarOrientacoes(
           erros.push({
             tabela: 'egressos',
             item: `${ori.discente_nome} (${tipoFinal})`,
-            mensagem: egrErr.message || 'Erro ao cadastrar o egresso.',
+            mensagem:
+              (egrErr.message || 'Erro ao cadastrar o egresso.') +
+              (docenteId
+                ? ''
+                : ' (o orientador não foi identificado: cadastre o docente com o ID Lattes e importe de novo)'),
           })
           egressos.ignorados++
         } else {
@@ -1430,7 +1667,10 @@ export async function gravarOrientacoes(
 export async function gravarDisciplinas(
   disciplinas: DisciplinaParaGravar[],
   _client: SupabaseClientLike = (globalThis as any).__SUPABASE_CLIENT__ || supabase,
-): Promise<{ contagem: RelatorioContagemTabela; erros: RelatorioGravacaoLattes['erros'] }> {
+): Promise<{
+  contagem: RelatorioContagemTabela
+  erros: RelatorioGravacaoLattes['erros']
+}> {
   const contagem: RelatorioContagemTabela = {
     inseridos: 0,
     atualizados: 0,
@@ -1458,7 +1698,11 @@ export async function gravarProjetosPesquisa(
   erros: RelatorioGravacaoLattes['erros']
   participantes: number
 }> {
-  const contagem: RelatorioContagemTabela = { inseridos: 0, atualizados: 0, ignorados: 0 }
+  const contagem: RelatorioContagemTabela = {
+    inseridos: 0,
+    atualizados: 0,
+    ignorados: 0,
+  }
   const erros: RelatorioGravacaoLattes['erros'] = []
   let participantes = 0
 
@@ -1469,7 +1713,7 @@ export async function gravarProjetosPesquisa(
   // 1. Carrega projetos existentes
   const { data: existentes, error: errBusca } = await (client as any)
     .from('projetos_pesquisa')
-    .select('id, titulo, inicio')
+    .select('id, titulo, inicio, coordenador_id')
 
   if (errBusca) {
     erros.push({
@@ -1509,6 +1753,7 @@ export async function gravarProjetosPesquisa(
     id: number
     titulo: string
     inicio: string
+    coordenador_id?: number | null
   }
   const listaExistentes: ProjetoExistente[] = existentes || []
   const mapaPorChave = new Map<string, ProjetoExistente>()
@@ -1552,10 +1797,14 @@ export async function gravarProjetosPesquisa(
     if (coordId) payload.coordenador_id = coordId
 
     let projetoId: number | null = existente?.id ?? null
+    // Coordenador que o projeto TEM no banco (não o que o Lattes aponta): é ele quem já enxerga o
+    // projeto por coordenador_id. Se o UPDATE for barrado, vale o que já estava lá.
+    let coordenadorNoBanco: number | null = existente?.coordenador_id ?? null
 
     if (existente) {
       const res = await atualizarLinha(client, 'projetos_pesquisa', existente.id, payload)
       if (res.ok) {
+        if (coordId) coordenadorNoBanco = coordId
         contagem.atualizados++
       } else if (res.semPermissao) {
         // Esperado: o projeto é de outro coordenador e o docente só participa. Não é erro; o
@@ -1585,6 +1834,7 @@ export async function gravarProjetosPesquisa(
         contagem.ignorados++
       } else {
         contagem.inseridos++
+        coordenadorNoBanco = coordId
         if (insData) {
           mapaPorChave.set(chave, insData as ProjetoExistente)
           projetoId = (insData as ProjetoExistente).id
@@ -1605,7 +1855,7 @@ export async function gravarProjetosPesquisa(
     }
 
     for (const [docenteId, papel] of candidatos) {
-      if (docenteId === coordId) continue // o coordenador já enxerga o projeto por coordenador_id
+      if (docenteId === coordenadorNoBanco) continue // já enxerga o projeto por coordenador_id
       if (opcoes.papelUsuario === 'docente' && docenteId !== opcoes.docenteIdUsuario) continue
       const chavePart = `${projetoId}_${docenteId}`
       if (participacoesExistentes.has(chavePart)) continue
@@ -1635,8 +1885,15 @@ export async function gravarProjetosPesquisa(
 export async function gravarPremiacoes(
   premiacoes: PremiacaoParaGravar[],
   client: SupabaseClientLike = (globalThis as any).__SUPABASE_CLIENT__ || supabase,
-): Promise<{ contagem: RelatorioContagemTabela; erros: RelatorioGravacaoLattes['erros'] }> {
-  const contagem: RelatorioContagemTabela = { inseridos: 0, atualizados: 0, ignorados: 0 }
+): Promise<{
+  contagem: RelatorioContagemTabela
+  erros: RelatorioGravacaoLattes['erros']
+}> {
+  const contagem: RelatorioContagemTabela = {
+    inseridos: 0,
+    atualizados: 0,
+    ignorados: 0,
+  }
   const erros: RelatorioGravacaoLattes['erros'] = []
 
   if (!premiacoes || premiacoes.length === 0) {
@@ -1739,12 +1996,23 @@ export async function gravarPremiacoes(
 export async function gravarProducaoTecnica(
   producoes: ProducaoTecnicaParaGravar[],
   client: SupabaseClientLike = (globalThis as any).__SUPABASE_CLIENT__ || supabase,
-): Promise<{ contagem: RelatorioContagemTabela; erros: RelatorioGravacaoLattes['erros'] }> {
-  const contagem: RelatorioContagemTabela = { inseridos: 0, atualizados: 0, ignorados: 0 }
+  mapaDocentesPrecarregado?: MapasDocentes,
+  opcoes: OpcoesGravacao = {},
+): Promise<{
+  contagem: RelatorioContagemTabela
+  erros: RelatorioGravacaoLattes['erros']
+  vinculos: number
+}> {
+  const contagem: RelatorioContagemTabela = {
+    inseridos: 0,
+    atualizados: 0,
+    ignorados: 0,
+  }
   const erros: RelatorioGravacaoLattes['erros'] = []
+  let vinculos = 0
 
   if (!producoes || producoes.length === 0) {
-    return { contagem, erros }
+    return { contagem, erros, vinculos }
   }
 
   const { data: existentes, error: errBusca } = await (client as any)
@@ -1758,7 +2026,7 @@ export async function gravarProducaoTecnica(
       mensagem: errBusca.message || 'Erro ao consultar produções técnicas existentes.',
     })
     contagem.ignorados += producoes.length
-    return { contagem, erros }
+    return { contagem, erros, vinculos }
   }
 
   interface PtExistente {
@@ -1775,6 +2043,8 @@ export async function gravarProducaoTecnica(
     mapaPorChave.set(chave, pt)
   }
 
+  const docMapas = mapaDocentesPrecarregado ?? (await carregarMapasDocentes(client))
+
   for (const prod of producoes) {
     const tituloLimpo = prod.titulo?.trim()
     if (!tituloLimpo) {
@@ -1784,6 +2054,11 @@ export async function gravarProducaoTecnica(
 
     const chave = `${normalizarTitulo(tituloLimpo)}_${prod.ano || 0}`
     const existente = mapaPorChave.get(chave)
+    const docenteVinculo = docenteParaVinculo(
+      [prod.docente_identificador, prod.docente_nome],
+      docMapas,
+      opcoes,
+    )
 
     const payload: Record<string, unknown> = {
       titulo: tituloLimpo,
@@ -1794,21 +2069,41 @@ export async function gravarProducaoTecnica(
       observacoes: prod.observacoes || '',
     }
 
+    let registroId: number | null = null
     if (existente) {
-      const { error: updErr } = await (client as any)
-        .from('producao_tecnica')
-        .update(payload)
-        .eq('id', existente.id)
-
-      if (updErr) {
+      // O docente que importa é um dos autores: vincula ANTES do UPDATE, porque a RLS só deixa o
+      // docente alterar o registro a que está vinculado
+      if (docenteVinculo) {
+        const v = await garantirVinculoDocente(
+          client,
+          'producao_tecnica_docentes',
+          'producao_tecnica_id',
+          existente.id,
+          docenteVinculo,
+        )
+        if (v.criado) vinculos++
+        if (v.erro) erros.push({ tabela: 'producao_tecnica', item: tituloLimpo, mensagem: v.erro })
+      }
+      // Não apaga o que já foi preenchido à mão: link e observações só quando o Lattes traz
+      const atualizacao: Record<string, unknown> = {
+        titulo: payload.titulo,
+        ano: payload.ano,
+        tipo: payload.tipo,
+      }
+      if (payload.autores) atualizacao.autores = payload.autores
+      if (payload.link_comprovacao) atualizacao.link_comprovacao = payload.link_comprovacao
+      if (payload.observacoes) atualizacao.observacoes = payload.observacoes
+      const res = await atualizarLinha(client, 'producao_tecnica', existente.id, atualizacao)
+      if (!res.ok) {
         erros.push({
           tabela: 'producao_tecnica',
           item: tituloLimpo,
-          mensagem: updErr.message || 'Erro no update de produção técnica.',
+          mensagem: res.mensagem || 'Erro no update de produção técnica.',
         })
         contagem.ignorados++
       } else {
         contagem.atualizados++
+        registroId = existente.id
       }
     } else {
       const { data: insData, error: insErr } = await (client as any)
@@ -1828,12 +2123,25 @@ export async function gravarProducaoTecnica(
         contagem.inseridos++
         if (insData) {
           mapaPorChave.set(chave, insData as PtExistente)
+          registroId = (insData as PtExistente).id
+        }
+        if (registroId && docenteVinculo) {
+          const v = await garantirVinculoDocente(
+            client,
+            'producao_tecnica_docentes',
+            'producao_tecnica_id',
+            registroId,
+            docenteVinculo,
+          )
+          if (v.criado) vinculos++
+          if (v.erro)
+            erros.push({ tabela: 'producao_tecnica', item: tituloLimpo, mensagem: v.erro })
         }
       }
     }
   }
 
-  return { contagem, erros }
+  return { contagem, erros, vinculos }
 }
 
 /**
@@ -1844,12 +2152,23 @@ export async function gravarProducaoTecnica(
 export async function gravarPatentes(
   patentes: PatenteParaGravar[],
   client: SupabaseClientLike = (globalThis as any).__SUPABASE_CLIENT__ || supabase,
-): Promise<{ contagem: RelatorioContagemTabela; erros: RelatorioGravacaoLattes['erros'] }> {
-  const contagem: RelatorioContagemTabela = { inseridos: 0, atualizados: 0, ignorados: 0 }
+  mapaDocentesPrecarregado?: MapasDocentes,
+  opcoes: OpcoesGravacao = {},
+): Promise<{
+  contagem: RelatorioContagemTabela
+  erros: RelatorioGravacaoLattes['erros']
+  vinculos: number
+}> {
+  const contagem: RelatorioContagemTabela = {
+    inseridos: 0,
+    atualizados: 0,
+    ignorados: 0,
+  }
   const erros: RelatorioGravacaoLattes['erros'] = []
+  let vinculos = 0
 
   if (!patentes || patentes.length === 0) {
-    return { contagem, erros }
+    return { contagem, erros, vinculos }
   }
 
   const { data: existentes, error: errBusca } = await (client as any)
@@ -1863,7 +2182,7 @@ export async function gravarPatentes(
       mensagem: errBusca.message || 'Erro ao consultar patentes existentes.',
     })
     contagem.ignorados += patentes.length
-    return { contagem, erros }
+    return { contagem, erros, vinculos }
   }
 
   interface PatExistente {
@@ -1883,6 +2202,8 @@ export async function gravarPatentes(
     mapaPorTitulo.set(normalizarTitulo(pat.titulo), pat)
   }
 
+  const docMapas = mapaDocentesPrecarregado ?? (await carregarMapasDocentes(client))
+
   for (const pat of patentes) {
     const tituloLimpo = pat.titulo?.trim()
     if (!tituloLimpo) {
@@ -1898,6 +2219,11 @@ export async function gravarPatentes(
     if (!existente) {
       existente = mapaPorTitulo.get(normalizarTitulo(tituloLimpo))
     }
+    const docenteVinculo = docenteParaVinculo(
+      [pat.docente_identificador, pat.docente_nome],
+      docMapas,
+      opcoes,
+    )
 
     const payload: Record<string, unknown> = {
       titulo: tituloLimpo,
@@ -1907,22 +2233,43 @@ export async function gravarPatentes(
       link_comprovacao: pat.link_comprovacao || '',
       observacoes: pat.observacoes || '',
     }
+    // Ano de depósito (ou concessão): base do DPPn/DPPi. Só vai quando o Lattes informa.
+    if (pat.ano_deposito) payload.ano_deposito = pat.ano_deposito
 
+    let registroId: number | null = null
     if (existente) {
-      const { error: updErr } = await (client as any)
-        .from('patentes')
-        .update(payload)
-        .eq('id', existente.id)
-
-      if (updErr) {
+      // O docente que importa é um dos autores: vincula ANTES do UPDATE, porque a RLS só deixa o
+      // docente alterar a patente a que está vinculado (antes o UPDATE era barrado sem aviso)
+      if (docenteVinculo) {
+        const v = await garantirVinculoDocente(
+          client,
+          'patentes_docentes',
+          'patente_id',
+          existente.id,
+          docenteVinculo,
+        )
+        if (v.criado) vinculos++
+        if (v.erro) erros.push({ tabela: 'patentes', item: tituloLimpo, mensagem: v.erro })
+      }
+      // Não apaga o que já foi preenchido à mão e não rebaixa o status (Concessão/Licenciamento)
+      const atualizacao: Record<string, unknown> = { titulo: payload.titulo }
+      if (inpiLimpo !== 'Não informado') atualizacao.inpi = inpiLimpo
+      if (payload.autores) atualizacao.autores = payload.autores
+      if (payload.link_comprovacao) atualizacao.link_comprovacao = payload.link_comprovacao
+      if (payload.observacoes) atualizacao.observacoes = payload.observacoes
+      if (payload.ano_deposito) atualizacao.ano_deposito = payload.ano_deposito
+      if (payload.status === 'Concessão' || !existente.status) atualizacao.status = payload.status
+      const res = await atualizarLinha(client, 'patentes', existente.id, atualizacao)
+      if (!res.ok) {
         erros.push({
           tabela: 'patentes',
           item: tituloLimpo,
-          mensagem: updErr.message || 'Erro no update de patente.',
+          mensagem: res.mensagem || 'Erro no update de patente.',
         })
         contagem.ignorados++
       } else {
         contagem.atualizados++
+        registroId = existente.id
       }
     } else {
       const { data: insData, error: insErr } = await (client as any)
@@ -1942,16 +2289,28 @@ export async function gravarPatentes(
         contagem.inseridos++
         if (insData) {
           const rec = insData as PatExistente
+          registroId = rec.id
           mapaPorTitulo.set(normalizarTitulo(rec.titulo), rec)
           if (rec.inpi && rec.inpi !== 'Não informado') {
             mapaPorInpi.set(rec.inpi.trim().toUpperCase(), rec)
           }
         }
+        if (registroId && docenteVinculo) {
+          const v = await garantirVinculoDocente(
+            client,
+            'patentes_docentes',
+            'patente_id',
+            registroId,
+            docenteVinculo,
+          )
+          if (v.criado) vinculos++
+          if (v.erro) erros.push({ tabela: 'patentes', item: tituloLimpo, mensagem: v.erro })
+        }
       }
     }
   }
 
-  return { contagem, erros }
+  return { contagem, erros, vinculos }
 }
 
 /**
@@ -1962,8 +2321,15 @@ export async function gravarPatentes(
 export async function gravarEventos(
   eventos: EventoParaGravar[],
   client: SupabaseClientLike = (globalThis as any).__SUPABASE_CLIENT__ || supabase,
-): Promise<{ contagem: RelatorioContagemTabela; erros: RelatorioGravacaoLattes['erros'] }> {
-  const contagem: RelatorioContagemTabela = { inseridos: 0, atualizados: 0, ignorados: 0 }
+): Promise<{
+  contagem: RelatorioContagemTabela
+  erros: RelatorioGravacaoLattes['erros']
+}> {
+  const contagem: RelatorioContagemTabela = {
+    inseridos: 0,
+    atualizados: 0,
+    ignorados: 0,
+  }
   const erros: RelatorioGravacaoLattes['erros'] = []
 
   if (!eventos || eventos.length === 0) {
@@ -2192,9 +2558,16 @@ export async function gravarDadosLattes(
   // 7. Produção técnica
   if (dados.producao_tecnica && dados.producao_tecnica.length > 0) {
     try {
-      const resPt = await gravarProducaoTecnica(dados.producao_tecnica, client)
+      const resPt = await gravarProducaoTecnica(dados.producao_tecnica, client, undefined, opcoes)
       relatorio.producao_tecnica = resPt.contagem
       relatorio.erros.push(...resPt.erros)
+      relatorio.vinculos = {
+        publicacoes_docentes: 0,
+        publicacoes_coautores: 0,
+        orientadores_discentes: 0,
+        ...relatorio.vinculos,
+        producao_tecnica_docentes: resPt.vinculos,
+      }
     } catch (err: any) {
       relatorio.erros.push({
         tabela: 'producao_tecnica',
@@ -2208,9 +2581,16 @@ export async function gravarDadosLattes(
   // 8. Patentes
   if (dados.patentes && dados.patentes.length > 0) {
     try {
-      const resPat = await gravarPatentes(dados.patentes, client)
+      const resPat = await gravarPatentes(dados.patentes, client, undefined, opcoes)
       relatorio.patentes = resPat.contagem
       relatorio.erros.push(...resPat.erros)
+      relatorio.vinculos = {
+        publicacoes_docentes: 0,
+        publicacoes_coautores: 0,
+        orientadores_discentes: 0,
+        ...relatorio.vinculos,
+        patentes_docentes: resPat.vinculos,
+      }
     } catch (err: any) {
       relatorio.erros.push({
         tabela: 'patentes',

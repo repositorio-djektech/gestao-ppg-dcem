@@ -533,16 +533,20 @@ export function RevisaoImportacaoDialog({
 
     // 7. Produção técnica se marcada
     const listaProducoesTecnicas = tabelasSelecionadas.producao_tecnica
-      ? resList
-          .flatMap((r) => (Array.isArray(r.producoes_tecnicas) ? r.producoes_tecnicas : []))
-          .map(converterLattesProducaoTecnica)
+      ? resList.flatMap((r) =>
+          (Array.isArray(r.producoes_tecnicas) ? r.producoes_tecnicas : []).map((pt) =>
+            converterLattesProducaoTecnica(pt, { id_lattes: r.id_lattes, nome: r.nome_docente }),
+          ),
+        )
       : []
 
     // 8. Patentes se marcadas
     const listaPatentes = tabelasSelecionadas.patentes
-      ? resList
-          .flatMap((r) => (Array.isArray(r.patentes) ? r.patentes : []))
-          .map(converterLattesPatente)
+      ? resList.flatMap((r) =>
+          (Array.isArray(r.patentes) ? r.patentes : []).map((pat) =>
+            converterLattesPatente(pat, { id_lattes: r.id_lattes, nome: r.nome_docente }),
+          ),
+        )
       : []
 
     // 9. Eventos se marcados

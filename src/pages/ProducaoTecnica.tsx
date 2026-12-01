@@ -15,7 +15,7 @@ import {
 } from '@/components/impacto-social/SeletorImpactos'
 import {
   campoComprovantePdf,
-  campoProjetoVinculado,
+  campoProjetoVinculadoDoDocente,
   campoLinhaVinculada,
 } from '@/components/crud/campos-extras'
 
@@ -204,7 +204,7 @@ export default function ProducaoTecnicaPage() {
       max: 2035,
       placeholder: 'Ex: 2025',
     },
-    campoProjetoVinculado(),
+    campoProjetoVinculadoDoDocente(['docentes_autores_ids']),
     campoLinhaVinculada(),
     campoComprovantePdf('producao-tecnica', 'Comprovante (PDF)'),
     {

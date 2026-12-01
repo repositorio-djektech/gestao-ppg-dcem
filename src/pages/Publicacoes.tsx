@@ -27,10 +27,17 @@ import type {
   TipoProducao,
   IndicacaoNivel,
   Qualis,
+  ProjetoPesquisa,
 } from '@/types/database'
 import { qualisService } from '@/services/qualis'
+import {
+  projetosPesquisaService,
+  listarParticipacoesProjetos,
+  type ParticipacaoProjeto,
+} from '@/services/projetos-pesquisa'
+import { projetosParaVinculo } from '@/lib/projetos/visibilidade'
 import { usePeriodo } from '@/hooks/use-periodo'
-import { carregarOpcoesProjetos, carregarOpcoesLinhas } from '@/components/crud/campos-extras'
+import { carregarOpcoesLinhas } from '@/components/crud/campos-extras'
 import { OPCOES_TIPO_FATOR_IMPACTO, textoFatorImpacto } from '@/lib/vinculos/opcoes'
 import { docenteAtribuidoValido, precisaAtribuicao } from '@/lib/publicacoes/atribuicao'
 import {
@@ -191,12 +198,18 @@ export default function Publicacoes() {
 
   const { profile } = useAuth()
   const { periodo, janelaLattes } = usePeriodo()
-  const [opcoesProjetos, setOpcoesProjetos] = useState<{ value: string; label: string }[]>([])
+  // H-34: o campo de projeto mostra só os projetos dos autores (o docente não vê os demais)
+  const [projetosTodos, setProjetosTodos] = useState<ProjetoPesquisa[]>([])
+  const [participacoesProjetos, setParticipacoesProjetos] = useState<ParticipacaoProjeto[]>([])
   const [opcoesLinhas, setOpcoesLinhas] = useState<{ value: string; label: string }[]>([])
   useEffect(() => {
-    carregarOpcoesProjetos()
-      .then(setOpcoesProjetos)
-      .catch(() => setOpcoesProjetos([]))
+    projetosPesquisaService
+      .list()
+      .then(setProjetosTodos)
+      .catch(() => setProjetosTodos([]))
+    listarParticipacoesProjetos()
+      .then(setParticipacoesProjetos)
+      .catch(() => setParticipacoesProjetos([]))
     carregarOpcoesLinhas()
       .then(setOpcoesLinhas)
       .catch(() => setOpcoesLinhas([]))
@@ -286,6 +299,27 @@ export default function Publicacoes() {
   const canCreate = podeCriarNaTabela(role, 'publicacoes', docenteIdLogado)
   const isStaff = role === 'suporte' || role === 'coordenador' || role === 'auxiliar'
   const isDocente = role === 'docente'
+  const projetoAtualId = formData.projeto_id ? Number(formData.projeto_id) : null
+  const opcoesProjetos = useMemo(
+    () =>
+      projetosParaVinculo(projetosTodos, {
+        docentesIds: [docenteIdLogado, ...docentesAutoresSelecionados],
+        participacoes: participacoesProjetos,
+        projetoAtualId,
+        restringir: isDocente,
+      }).map((p) => ({
+        value: String(p.id),
+        label: p.titulo.length > 80 ? `${p.titulo.slice(0, 80)}…` : p.titulo,
+      })),
+    [
+      projetosTodos,
+      participacoesProjetos,
+      docenteIdLogado,
+      docentesAutoresSelecionados,
+      projetoAtualId,
+      isDocente,
+    ],
+  )
   const hasActionsColumn = !isCapes && (isStaff || isDocente)
   const PER_PAGE = 20
 

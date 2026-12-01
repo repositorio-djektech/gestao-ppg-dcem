@@ -27,6 +27,8 @@ export interface ResumoSecaoImportada {
   totalValidos: number
   totalDuplicados: number
   totalForaQuadrienio: number
+  /** Orientações de aluno de outro programa, não importadas (D-43). */
+  totalOutroPrograma?: number
 }
 
 export interface ResultadoProcessamentoLattes {
@@ -365,6 +367,11 @@ export async function processarArquivosLattes(
       secoesResumo.patentes.totalForaQuadrienio += foraDoQuadrienio('patentes')
       secoesResumo.eventos.totalForaQuadrienio += foraDoQuadrienio('eventos')
       secoesResumo.premiacoes.totalForaQuadrienio += foraDoQuadrienio('premiacoes')
+      secoesResumo.orientacoes.totalOutroPrograma =
+        (secoesResumo.orientacoes.totalOutroPrograma ?? 0) +
+        parsed.itens_ignorados.filter(
+          (i) => i.tabela === 'orientacoes' && i.motivo === 'OUTRO_PROGRAMA',
+        ).length
     } catch (err) {
       erros.push({
         arquivo: arq.nomeArquivo,

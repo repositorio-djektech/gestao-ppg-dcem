@@ -4,6 +4,7 @@
  * Usa os dois currículos reais de docs/.
  */
 import { describe, it, expect } from 'vitest'
+import { orientadoEhDoPrograma } from './programa'
 import fs from 'node:fs'
 import { parseLattesXml, decodificarXmlArrayBuffer } from './parser'
 import { processarArquivosLattes } from './processor'
@@ -81,10 +82,31 @@ describe('Orientações em andamento', () => {
       const noXml =
         (xml.match(/<ORIENTACAO-EM-ANDAMENTO-DE-[A-Z-]+[ >]/g) || []).length +
         (xml.match(/<OUTRAS-ORIENTACOES-EM-ANDAMENTO[ >]/g) || []).length
-      const doParser = ler(arquivo, 2030, 2031).orientacoes.filter(
-        (o: any) => o.situacao === 'EM_ANDAMENTO',
+      const lido = ler(arquivo, 2030, 2031)
+      const doParser = lido.orientacoes.filter((o: any) => o.situacao === 'EM_ANDAMENTO').length
+      // D-43: as de aluno de outro programa saem do import, mas ficam registradas como ignoradas
+      const deOutroPrograma = (lido.itens_ignorados || []).filter(
+        (i: any) => i.tabela === 'orientacoes' && i.motivo === 'OUTRO_PROGRAMA' && i.ano == null,
       ).length
-      expect(doParser).toBe(noXml)
+      expect(doParser + deOutroPrograma).toBeLessThanOrEqual(noXml)
+      expect(doParser).toBeGreaterThan(0)
+    }
+  })
+
+  it('D-43: orientação de aluno de outro programa não é importada e fica registrada', () => {
+    const r = ler(CV2, 2020, 2028)
+    const outros = (r.itens_ignorados || []).filter((i: any) => i.motivo === 'OUTRO_PROGRAMA')
+    expect(outros.length).toBeGreaterThan(0)
+    // nenhuma orientação de mestrado/doutorado importada é de outro programa
+    for (const o of r.orientacoes.filter((x: any) => ['MESTRADO', 'DOUTORADO'].includes(x.tipo))) {
+      expect(
+        orientadoEhDoPrograma({
+          curso: o.curso,
+          codigoCurso: o.codigo_curso,
+          instituicao: o.instituicao,
+          codigoInstituicao: o.codigo_instituicao,
+        }),
+      ).toBe(true)
     }
   })
 })

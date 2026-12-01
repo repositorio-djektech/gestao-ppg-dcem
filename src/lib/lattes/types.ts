@@ -48,6 +48,8 @@ export interface LattesOrientacao {
   ano_conclusao?: number | null
   instituicao?: string | null
   curso?: string | null
+  codigo_curso?: string | null
+  codigo_instituicao?: string | null
   tipo_orientacao?: 'ORIENTADOR_PRINCIPAL' | 'CO_ORIENTADOR'
   bolsa?: boolean | null
   agencia_fomento?: string | null
@@ -142,6 +144,7 @@ export interface LattesArquivoResultado {
       | 'DADOS_INSUFICIENTES'
       | 'TIPO_NAO_IMPORTADO'
       | 'SEM_NOME_ORIENTANDO'
+      | 'OUTRO_PROGRAMA'
     ano?: number | null
   }>
 }

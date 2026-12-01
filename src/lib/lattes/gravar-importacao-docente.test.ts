@@ -84,7 +84,9 @@ describe('Orientação concluída: Discente Titulado + Egresso (D-31)', () => {
     expect(res.egressos.inseridos).toBe(0)
     expect(tabelas.egressos).toHaveLength(1)
 
-    const { client: c2, tabelas: t2 } = criarClienteFake({ docentes: [DOCENTE] })
+    const { client: c2, tabelas: t2 } = criarClienteFake({
+      docentes: [DOCENTE],
+    })
     await gravarOrientacoes([concluida], c2)
     await gravarOrientacoes([concluida], c2)
     expect(t2.egressos).toHaveLength(1)
@@ -97,17 +99,31 @@ describe('Orientação concluída: Discente Titulado + Egresso (D-31)', () => {
     await gravarOrientacoes(
       [
         { ...concluida, tipo: 'Doutorado', discente_nome: 'Doutora Ficticia' },
-        { ...concluida, tipo: 'Iniciação Científica', discente_nome: 'Aluno IC Ficticio' },
-        { ...concluida, tipo: 'Pós-Doutorado', discente_nome: 'Pos Doc Ficticio' },
-        { ...concluida, discente_nome: 'Aluno Coorientado', flag_orientador_principal: false },
+        {
+          ...concluida,
+          tipo: 'Iniciação Científica',
+          discente_nome: 'Aluno IC Ficticio',
+        },
+        {
+          ...concluida,
+          tipo: 'Pós-Doutorado',
+          discente_nome: 'Pos Doc Ficticio',
+        },
+        {
+          ...concluida,
+          discente_nome: 'Aluno Coorientado',
+          flag_orientador_principal: false,
+        },
       ],
       client,
     )
     expect(tabelas.egressos.map((e: any) => e.nome)).toEqual(['Doutora Ficticia'])
-    // IC e pós-doutorado concluídos viram discente Titulado, sem egresso
+    // IC e pós-doutorado concluídos viram discente Titulado, sem egresso. D-44: a IC usa a ficha
+    // de graduação e não define o orientador do programa
     const ic = tabelas.discentes.find((d: any) => d.nome === 'Aluno IC Ficticio')
     expect(ic.status).toBe('titulado')
-    expect(ic.tipo_curso).toBe('')
+    expect(ic.tipo_curso).toBe('Graduação')
+    expect(ic.docente_orientador_id).toBeNull()
     // coorientação não define o orientador principal do discente
     const co = tabelas.discentes.find((d: any) => d.nome === 'Aluno Coorientado')
     expect(co.docente_orientador_id).toBeNull()
@@ -129,7 +145,10 @@ describe('Orientação concluída: Discente Titulado + Egresso (D-31)', () => {
     })
     await gravarOrientacoes([concluida], client)
     expect(tabelas.discentes).toHaveLength(1)
-    expect(tabelas.discentes[0]).toMatchObject({ status: 'titulado', ano_conclusao: '2025-02' })
+    expect(tabelas.discentes[0]).toMatchObject({
+      status: 'titulado',
+      ano_conclusao: '2025-02',
+    })
   })
 })
 
@@ -155,7 +174,10 @@ describe('Um aluno por curso: egresso do mestrado e aluno do doutorado (D-35)', 
     expect(tabelas.discentes).toHaveLength(2)
     const mestrado = tabelas.discentes.find((d) => d.tipo_curso === 'Mestrado')
     const doutorado = tabelas.discentes.find((d) => d.tipo_curso === 'Doutorado')
-    expect(mestrado).toMatchObject({ status: 'titulado', ano_conclusao: '2025-02' })
+    expect(mestrado).toMatchObject({
+      status: 'titulado',
+      ano_conclusao: '2025-02',
+    })
     expect(doutorado).toMatchObject({
       status: 'em_andamento',
       ano_conclusao: '',
@@ -172,14 +194,24 @@ describe('Um aluno por curso: egresso do mestrado e aluno do doutorado (D-35)', 
     const { client, tabelas } = criarClienteFake({ docentes: [DOCENTE] })
     await gravarOrientacoes([mestradoConcluido, doutoradoEmAndamento], client)
     expect(tabelas.egressos).toHaveLength(1)
-    expect(tabelas.egressos[0]).toMatchObject({ tipo_curso: 'Mestrado', ano_titulacao: 2025 })
+    expect(tabelas.egressos[0]).toMatchObject({
+      tipo_curso: 'Mestrado',
+      ano_titulacao: 2025,
+    })
   })
 
   it('depois, ao concluir o doutorado, entra um segundo egresso (um por curso)', async () => {
     const { client, tabelas } = criarClienteFake({ docentes: [DOCENTE] })
     await gravarOrientacoes([mestradoConcluido], client)
     await gravarOrientacoes(
-      [{ ...doutoradoEmAndamento, fim: '2029-02', status: 'concluido', data_defesa: '2029-12-31' }],
+      [
+        {
+          ...doutoradoEmAndamento,
+          fim: '2029-02',
+          status: 'concluido',
+          data_defesa: '2029-12-31',
+        },
+      ],
       client,
     )
     expect(tabelas.egressos.map((e) => e.tipo_curso).sort()).toEqual(['Doutorado', 'Mestrado'])
@@ -208,7 +240,13 @@ describe('Orientação em andamento (caso "tese iniciada antes de 2025")', () =>
   it('entra como em andamento, sem término, com ingresso = ano de início e orientador', async () => {
     const { client, tabelas } = criarClienteFake({ docentes: [DOCENTE] })
     const res = await gravarOrientacoes(
-      [ori({ tipo: 'Doutorado', inicio: '2022-02', discente_nome: 'Jessica Ficticia' })],
+      [
+        ori({
+          tipo: 'Doutorado',
+          inicio: '2022-02',
+          discente_nome: 'Jessica Ficticia',
+        }),
+      ],
       client,
     )
     expect(res.erros).toEqual([])
@@ -244,7 +282,10 @@ describe('Orientação em andamento (caso "tese iniciada antes de 2025")', () =>
     })
     const res = await gravarOrientacoes([ori({ tipo: 'Iniciação Científica' })], client)
     expect(res.contagem.atualizados).toBe(1)
-    expect(tabelas.orientacoes[0]).toMatchObject({ fim: '', status: 'em_andamento' })
+    expect(tabelas.orientacoes[0]).toMatchObject({
+      fim: '',
+      status: 'em_andamento',
+    })
   })
 
   it('resolve o docente pelo nome quando o ID Lattes dele não está cadastrado', async () => {
@@ -261,7 +302,14 @@ describe('UPDATE barrado por RLS deixa de contar como sucesso', () => {
         docentes: [DOCENTE],
         discentes: [{ id: 1, nome: 'Aluno Ficticio Um', docente_orientador_id: 10 }],
         orientacoes: [
-          { id: 5, docente_id: 10, discente_id: 1, tipo: 'Mestrado', inicio: '2025-02', fim: '' },
+          {
+            id: 5,
+            docente_id: 10,
+            discente_id: 1,
+            tipo: 'Mestrado',
+            inicio: '2025-02',
+            fim: '',
+          },
         ],
       },
       { bloquearUpdateEm: ['orientacoes'] },
@@ -281,7 +329,11 @@ describe('Projetos importados pelo docente (D-33)', () => {
     financiamento: false,
     coordenador_identificador: '99999999999999', // coordenador de fora, não cadastrado
     equipe: [
-      { id_cnpq: '99999999999999', nome: 'Coordenador Externo', responsavel: true },
+      {
+        id_cnpq: '99999999999999',
+        nome: 'Coordenador Externo',
+        responsavel: true,
+      },
       { id_cnpq: null, nome: 'Docente Alfa Teste', responsavel: false },
       { id_cnpq: null, nome: 'Docente Beta Teste', responsavel: false },
     ],
@@ -313,7 +365,9 @@ describe('Projetos importados pelo docente (D-33)', () => {
 
   it('a coordenação importando registra também os outros docentes da equipe', async () => {
     const { client, tabelas } = criarClienteFake({ docentes })
-    await gravarProjetosPesquisa([projeto()], client, undefined, { papelUsuario: 'coordenador' })
+    await gravarProjetosPesquisa([projeto()], client, undefined, {
+      papelUsuario: 'coordenador',
+    })
     expect(tabelas.projetos_participantes.map((p: any) => p.docente_id).sort()).toEqual([10, 11])
   })
 
@@ -326,7 +380,13 @@ describe('Projetos importados pelo docente (D-33)', () => {
         situacao: 'EM_ANDAMENTO',
         financiadores: [],
         responsavel: false,
-        equipe: [{ nome: 'Docente Alfa Teste', id_cnpq: '1234567890123456', responsavel: false }],
+        equipe: [
+          {
+            nome: 'Docente Alfa Teste',
+            id_cnpq: '1234567890123456',
+            responsavel: false,
+          },
+        ],
       } as any,
       { id_lattes: '1234567890123456', nome: 'Docente Alfa Teste' },
     )
@@ -353,7 +413,12 @@ describe('Projetos importados pelo docente (D-33)', () => {
     const { client, tabelas } = criarClienteFake({
       docentes,
       projetos_pesquisa: [
-        { id: 7, titulo: 'Projeto Ficticio de Materiais', inicio: '2023-02', coordenador_id: 11 },
+        {
+          id: 7,
+          titulo: 'Projeto Ficticio de Materiais',
+          inicio: '2023-02',
+          coordenador_id: 11,
+        },
       ],
     })
     const res = await gravarProjetosPesquisa([projeto()], client, undefined, {
@@ -368,7 +433,12 @@ describe('Projetos importados pelo docente (D-33)', () => {
       {
         docentes,
         projetos_pesquisa: [
-          { id: 7, titulo: 'Projeto Ficticio de Materiais', inicio: '2023-02', coordenador_id: 11 },
+          {
+            id: 7,
+            titulo: 'Projeto Ficticio de Materiais',
+            inicio: '2023-02',
+            coordenador_id: 11,
+          },
         ],
       },
       { bloquearUpdateEm: ['projetos_pesquisa'] },
@@ -385,6 +455,35 @@ describe('Projetos importados pelo docente (D-33)', () => {
       docente_id: 10,
       papel: 'participante',
     })
+  })
+
+  it('projeto já cadastrado com outro coordenador: o dono do currículo (responsável no Lattes) passa a participante', async () => {
+    // Antes: coordId = dono do currículo e o código pulava o participante, sem conferir quem é o
+    // coordenador de verdade no banco. O UPDATE é barrado e o docente não via o projeto.
+    const { client, tabelas } = criarClienteFake(
+      {
+        docentes,
+        projetos_pesquisa: [
+          { id: 7, titulo: 'Projeto Ficticio de Materiais', inicio: '2023-02', coordenador_id: 11 },
+        ],
+      },
+      { bloquearUpdateEm: ['projetos_pesquisa'] },
+    )
+    const res = await gravarProjetosPesquisa(
+      [
+        projeto({
+          coordenador_identificador: '1234567890123456',
+          importador_responsavel: true,
+        }),
+      ],
+      client,
+      undefined,
+      { papelUsuario: 'docente', docenteIdUsuario: 10 },
+    )
+    expect(res.erros).toEqual([])
+    expect(tabelas.projetos_participantes).toEqual([
+      expect.objectContaining({ projeto_id: 7, docente_id: 10 }),
+    ])
   })
 
   it('não duplica a participação ao importar de novo', async () => {
@@ -416,5 +515,194 @@ describe('Ordem do import: orientações antes das publicações', () => {
     const inserts = chamadas.filter((c) => c.op === 'insert').map((c) => c.tabela)
     expect(inserts.indexOf('discentes')).toBeGreaterThanOrEqual(0)
     expect(inserts.indexOf('discentes')).toBeLessThan(inserts.indexOf('publicacoes'))
+  })
+})
+
+describe('Título da orientação e IC múltipla (D-44, relato do docente)', () => {
+  const ic = (extra: Partial<OrientacaoParaGravar> = {}) =>
+    ori({
+      tipo: 'Iniciação Científica',
+      discente_nome: 'Aluno IC Ficticio',
+      status: 'concluido',
+      inicio: '2022-02',
+      fim: '2022-02',
+      ...extra,
+    })
+
+  it('grava o título da dissertação/tese em titulo_trabalho', async () => {
+    const { client, tabelas } = criarClienteFake({ docentes: [DOCENTE] })
+    await gravarOrientacoes([ori({ titulo_trabalho: 'Titulo Ficticio da Dissertacao' })], client)
+    expect(tabelas.orientacoes[0].titulo_trabalho).toBe('Titulo Ficticio da Dissertacao')
+  })
+
+  it('no UPDATE só preenche o título quando ele está vazio (não apaga edição manual)', async () => {
+    const { client, tabelas } = criarClienteFake({
+      docentes: [DOCENTE],
+      discentes: [
+        {
+          id: 1,
+          nome: 'Aluno Ficticio Um',
+          docente_orientador_id: 10,
+          tipo_curso: 'Mestrado',
+        },
+      ],
+      orientacoes: [
+        {
+          id: 7,
+          docente_id: 10,
+          discente_id: 1,
+          tipo: 'Mestrado',
+          inicio: '2025-02',
+          fim: '2027-02',
+          status: 'em_andamento',
+          titulo_trabalho: 'Titulo editado a mao',
+        },
+      ],
+    })
+    await gravarOrientacoes([ori({ titulo_trabalho: 'Titulo do Lattes' })], client)
+    expect(tabelas.orientacoes[0].titulo_trabalho).toBe('Titulo editado a mao')
+    // datas reais preenchidas à mão também não são sobrescritas (D-34)
+    expect(tabelas.orientacoes[0].fim).toBe('2027-02')
+  })
+
+  it('três IC do mesmo aluno em anos e projetos diferentes viram três orientações', async () => {
+    const { client, tabelas } = criarClienteFake({ docentes: [DOCENTE] })
+    const res = await gravarOrientacoes(
+      [
+        ic({ titulo_trabalho: 'Plano A', inicio: '2022-02', fim: '2022-02' }),
+        ic({ titulo_trabalho: 'Plano B', inicio: '2023-02', fim: '2023-02' }),
+        ic({ titulo_trabalho: 'Plano C', inicio: '2024-02', fim: '2024-02' }),
+      ],
+      client,
+    )
+    expect(res.erros).toEqual([])
+    expect(tabelas.orientacoes).toHaveLength(3)
+    // uma só ficha de graduação, com a conclusão da IC mais recente
+    expect(tabelas.discentes).toHaveLength(1)
+    expect(tabelas.discentes[0]).toMatchObject({
+      tipo_curso: 'Graduação',
+      status: 'titulado',
+      ano_conclusao: '2024-02',
+    })
+  })
+
+  it('duas IC no mesmo ano com títulos diferentes não se sobrescrevem', async () => {
+    const { client, tabelas } = criarClienteFake({ docentes: [DOCENTE] })
+    await gravarOrientacoes(
+      [ic({ titulo_trabalho: 'Plano A' }), ic({ titulo_trabalho: 'Plano B' })],
+      client,
+    )
+    expect(tabelas.orientacoes).toHaveLength(2)
+  })
+
+  it('reimportar as mesmas IC não duplica', async () => {
+    const { client, tabelas } = criarClienteFake({ docentes: [DOCENTE] })
+    const lote = [
+      ic({ titulo_trabalho: 'Plano A' }),
+      ic({ titulo_trabalho: 'Plano B', inicio: '2023-02', fim: '2023-02' }),
+    ]
+    await gravarOrientacoes(lote, client)
+    await gravarOrientacoes(lote, client)
+    expect(tabelas.orientacoes).toHaveLength(2)
+    expect(tabelas.discentes).toHaveLength(1)
+  })
+
+  it('IC não contamina a ficha de mestrado em andamento do mesmo nome', async () => {
+    const { client, tabelas } = criarClienteFake({
+      docentes: [DOCENTE],
+      discentes: [
+        {
+          id: 1,
+          nome: 'Aluno IC Ficticio',
+          status: 'em_andamento',
+          tipo_curso: 'Mestrado',
+          ano_conclusao: '',
+          docente_orientador_id: 10,
+        },
+      ],
+    })
+    await gravarOrientacoes([ic({ titulo_trabalho: 'Plano A' })], client)
+    expect(tabelas.discentes).toHaveLength(2)
+    expect(tabelas.discentes[0]).toMatchObject({
+      status: 'em_andamento',
+      ano_conclusao: '',
+    })
+    expect(tabelas.discentes[1]).toMatchObject({
+      tipo_curso: 'Graduação',
+      status: 'titulado',
+    })
+  })
+
+  it('reaproveita a ficha antiga de IC (sem curso) em vez de duplicar', async () => {
+    const { client, tabelas } = criarClienteFake({
+      docentes: [DOCENTE],
+      discentes: [
+        {
+          id: 1,
+          nome: 'Aluno IC Ficticio',
+          status: 'titulado',
+          tipo_curso: '',
+          ano_conclusao: '2022-02',
+        },
+      ],
+      orientacoes: [
+        {
+          id: 5,
+          docente_id: 10,
+          discente_id: 1,
+          tipo: 'Iniciação Científica',
+          inicio: '2022-02',
+          fim: '2022-02',
+          status: 'concluido',
+          observacoes: 'Título: Plano A',
+        },
+      ],
+    })
+    await gravarOrientacoes([ic({ titulo_trabalho: 'Plano A' })], client)
+    expect(tabelas.discentes).toHaveLength(1)
+    expect(tabelas.discentes[0].tipo_curso).toBe('Graduação')
+    expect(tabelas.orientacoes).toHaveLength(1)
+  })
+
+  it('mestrado concluído conclui a orientação em andamento já cadastrada em vez de duplicar', async () => {
+    const { client, tabelas } = criarClienteFake({
+      docentes: [DOCENTE],
+      discentes: [
+        {
+          id: 1,
+          nome: 'Aluno Ficticio Um',
+          docente_orientador_id: 10,
+          tipo_curso: 'Mestrado',
+        },
+      ],
+      orientacoes: [
+        {
+          id: 7,
+          docente_id: 10,
+          discente_id: 1,
+          tipo: 'Mestrado',
+          inicio: '2023-03',
+          fim: '',
+          status: 'em_andamento',
+        },
+      ],
+    })
+    await gravarOrientacoes(
+      [
+        ori({
+          status: 'concluido',
+          inicio: '2025-02',
+          fim: '2025-02',
+          data_defesa: '2025-12-31',
+        }),
+      ],
+      client,
+    )
+    expect(tabelas.orientacoes).toHaveLength(1)
+    expect(tabelas.orientacoes[0]).toMatchObject({
+      inicio: '2023-03',
+      fim: '2025-02',
+      status: 'concluido',
+    })
   })
 })

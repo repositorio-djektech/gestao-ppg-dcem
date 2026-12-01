@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { criarClienteFake } from '@/test/fake-supabase'
-import { cadastrarAlunoRapido } from './aluno-rapido'
+import { cadastrarAlunoRapido, encontrarAlunoDuplicado } from './aluno-rapido'
 
 // Dados 100% fictícios.
 describe('Cadastro rápido de aluno/egresso no formulário de artigo (D-31)', () => {
@@ -75,5 +75,36 @@ describe('Cadastro rápido de aluno/egresso no formulário de artigo (D-31)', ()
     await expect(
       cadastrarAlunoRapido({ tipo: 'discente', nome: 'Aluno Ficticio Tres' }, ruim),
     ).rejects.toThrow(/row-level security/)
+  })
+})
+
+describe('encontrarAlunoDuplicado (um registro por curso, D-35)', () => {
+  const discentes = [{ nome: 'Aluno Ficticio Novo', tipo_curso: 'Mestrado' }]
+  const egressos = [{ nome: 'Egressa Ficticia', tipo_curso: 'Doutorado' }]
+
+  it('mesmo nome e mesmo curso é duplicata, com ou sem acento e espaços', () => {
+    expect(encontrarAlunoDuplicado('  aluno   ficticio novo', 'Mestrado', discentes)).toBe(
+      discentes[0],
+    )
+    expect(encontrarAlunoDuplicado('Egressa Fictícia', 'Doutorado', discentes, egressos)).toBe(
+      egressos[0],
+    )
+  })
+
+  it('mesmo nome em OUTRO curso não é duplicata (mestrado e doutorado da mesma pessoa)', () => {
+    expect(encontrarAlunoDuplicado('Aluno Ficticio Novo', 'Doutorado', discentes)).toBeUndefined()
+  })
+
+  it('curso não informado de um dos lados conta como possível duplicata', () => {
+    expect(encontrarAlunoDuplicado('Aluno Ficticio Novo', '', discentes)).toBe(discentes[0])
+    expect(
+      encontrarAlunoDuplicado('Fulano Ficticio', 'Mestrado', [
+        { nome: 'Fulano Ficticio', tipo_curso: '' },
+      ]),
+    ).toBeDefined()
+  })
+
+  it('nome diferente não é duplicata', () => {
+    expect(encontrarAlunoDuplicado('Outra Pessoa Ficticia', 'Mestrado', discentes)).toBeUndefined()
   })
 })

@@ -10,6 +10,7 @@ import type {
   LattesArquivoResultado,
 } from './types'
 import { ANO_INICIO, ANO_FIM } from './quadrienio'
+import { orientadoEhDoPrograma, tipoExigePrograma } from './programa'
 import { normalizarNomePessoa, normalizarTituloAcademico } from '@/lib/normalizacao'
 
 /**
@@ -95,6 +96,14 @@ function extrairAutores(el: Element): string | null {
 /**
  * Parser do XML Lattes completo.
  */
+/** Ano de uma data do Lattes: `DDMMAAAA` (8 dígitos) ou só `AAAA`. Devolve null se não houver. */
+export function anoDeDataLattes(valor: string | null | undefined): number | null {
+  const digitos = (valor || '').replace(/\D/g, '')
+  if (digitos.length === 8) return parseInt(digitos.slice(4), 10) || null
+  if (digitos.length === 4) return parseInt(digitos, 10) || null
+  return null
+}
+
 export function parseLattesXml(
   xmlContent: string,
   nomeArquivo: string = 'curriculo.xml',
@@ -538,12 +547,12 @@ export function parseLattesXml(
     // Em andamento nunca é descartada pelo ano: o aluno ainda está no programa (D-31)
     const anoVerificacao = situacao === 'CONCLUIDA' ? anoConclusao || anoInicioOri : null
 
-    const inst = limparTexto(
-      detalhamento?.getAttribute('NOME-DA-INSTITUICAO') || el.getAttribute('NOME-DA-INSTITUICAO'),
-    )
-    const curso = limparTexto(
-      detalhamento?.getAttribute('NOME-DO-CURSO') || el.getAttribute('NOME-DO-CURSO'),
-    )
+    // Concluídas usam NOME-DA-INSTITUICAO / NOME-DO-CURSO; em andamento, NOME-INSTITUICAO / NOME-CURSO
+    const attr = (nome: string) => detalhamento?.getAttribute(nome) || el.getAttribute(nome)
+    const inst = limparTexto(attr('NOME-DA-INSTITUICAO') || attr('NOME-INSTITUICAO'))
+    const curso = limparTexto(attr('NOME-DO-CURSO') || attr('NOME-CURSO'))
+    const codigoCurso = limparTexto(attr('CODIGO-CURSO'))
+    const codigoInstituicao = limparTexto(attr('CODIGO-INSTITUICAO'))
     const tipoOriRaw =
       detalhamento?.getAttribute('TIPO-DE-ORIENTACAO') ||
       detalhamento?.getAttribute('TIPO-DE-ORIENTACAO-CONCLUIDA') ||
@@ -575,6 +584,26 @@ export function parseLattesXml(
         identificador:
           titulo || `Orientação ${tipo} ${anoVerificacao || anoInicioOri || ''}`.trim(),
         motivo: tipoNaoImportado ? 'TIPO_NAO_IMPORTADO' : 'SEM_NOME_ORIENTANDO',
+        ano: anoVerificacao || anoInicioOri,
+      })
+      return
+    }
+
+    // D-43: mestrado/doutorado de aluno de OUTRO programa (coorientação ou principal) não entra
+    if (
+      tipoExigePrograma(tipo) &&
+      !orientadoEhDoPrograma({
+        curso,
+        codigoCurso,
+        instituicao: inst,
+        codigoInstituicao,
+      })
+    ) {
+      oriIgnorados++
+      itensIgnorados.push({
+        tabela: 'orientacoes',
+        identificador: `${orientando} (${curso || 'outro programa'})`,
+        motivo: 'OUTRO_PROGRAMA',
         ano: anoVerificacao || anoInicioOri,
       })
       return
@@ -616,6 +645,8 @@ export function parseLattesXml(
       ano_conclusao: anoConclusao,
       instituicao: inst,
       curso,
+      codigo_curso: codigoCurso,
+      codigo_instituicao: codigoInstituicao,
       tipo_orientacao: tipoOri,
       bolsa,
       agencia_fomento: agencia,
@@ -907,21 +938,39 @@ export function parseLattesXml(
     const titulo = limparTexto(dadosBasicos?.getAttribute('TITULO') || patEl.getAttribute('TITULO'))
     const anoDesenvolvimento =
       parseInt(dadosBasicos?.getAttribute('ANO-DESENVOLVIMENTO') || '', 10) || null
-    const anoDeposito = parseInt(registro?.getAttribute('ANO-PEDIDO-DEPOSITO') || '', 10) || null
-    const anoConcessao = parseInt(registro?.getAttribute('ANO-CONCESSAO') || '', 10) || null
+    // O XML do Lattes traz as datas inteiras (DDMMAAAA) em DATA-PEDIDO-DE-DEPOSITO e
+    // DATA-DE-CONCESSAO; os atributos ANO-* lidos antes não existem (ano ficava sempre vazio).
+    const anoDeposito =
+      anoDeDataLattes(registro?.getAttribute('DATA-PEDIDO-DE-DEPOSITO')) ||
+      anoDeDataLattes(registro?.getAttribute('ANO-PEDIDO-DEPOSITO'))
+    const anoConcessao =
+      anoDeDataLattes(registro?.getAttribute('DATA-DE-CONCESSAO')) ||
+      anoDeDataLattes(registro?.getAttribute('ANO-CONCESSAO'))
     const numeroRegistro = limparTexto(registro?.getAttribute('CODIGO-DO-REGISTRO-OU-PATENTE'))
-    const instituicaoDeposito = limparTexto(registro?.getAttribute('INSTITUICAO-DEPOSITO'))
-    const categoria = limparTexto(dadosBasicos?.getAttribute('CATEGORIA'))
+    const instituicaoDeposito = limparTexto(
+      registro?.getAttribute('INSTITUICAO-DEPOSITO-REGISTRO') ||
+        registro?.getAttribute('INSTITUICAO-DEPOSITO'),
+    )
+    const categoria = limparTexto(
+      detalhamento?.getAttribute('CATEGORIA') || dadosBasicos?.getAttribute('CATEGORIA'),
+    )
     const autores = extrairAutores(patEl)
 
     const anoRef = anoDeposito || anoDesenvolvimento || anoConcessao
+    // Entra se algum dos anos relevantes (depósito, concessão, desenvolvimento) cai na janela
+    const anosDaPatente = [anoDeposito, anoConcessao, anoDesenvolvimento].filter(
+      (a): a is number => a !== null,
+    )
 
     if (!titulo) {
       patIgnorados++
       return
     }
 
-    if (anoRef && !noQuadrienio(anoRef, anoInicio, anoFim)) {
+    if (
+      anosDaPatente.length > 0 &&
+      !anosDaPatente.some((a) => noQuadrienio(a, anoInicio, anoFim))
+    ) {
       patIgnorados++
       itensIgnorados.push({
         tabela: 'patentes',
@@ -1093,7 +1142,10 @@ export function parseLattesXml(
       orientacoes: { a_inserir: orientacoes.length, ignorados: oriIgnorados },
       projetos: { a_inserir: projetos.length, ignorados: projetosIgnorados },
       premiacoes: { a_inserir: premiacoes.length, ignorados: premIgnorados },
-      producoes_tecnicas: { a_inserir: producoesTecnicas.length, ignorados: prodTecIgnorados },
+      producoes_tecnicas: {
+        a_inserir: producoesTecnicas.length,
+        ignorados: prodTecIgnorados,
+      },
       patentes: { a_inserir: patentes.length, ignorados: patIgnorados },
       eventos: { a_inserir: eventos.length, ignorados: eveIgnorados },
     },

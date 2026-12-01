@@ -254,3 +254,20 @@ A estabilidade da importação é assegurada por suítes abrangentes no Vitest:
 `gravar.ts` só define `discentes.docente_orientador_id` quando o discente **não tem orientador** e a orientação importada é **principal**. Orientação de coorientador (`flag_orientador_principal = false`) é gravada em `orientacoes`, mas não define o orientador do discente.
 
 Se o discente não puder ser cadastrado (ex.: RLS), a orientação **não** é gravada e o erro aparece no relatório da importação (antes ficava órfã e sem aviso, P-15).
+
+---
+
+## 9. Correções após o teste de coleta de dados (H-33, D-43, D-44)
+
+Relato do docente Euler (27/11/2026), conferido contra o código. O que mudou no import:
+
+- **Título da orientação.** O título (`TITULO` do Lattes) é gravado em `orientacoes.titulo_trabalho` e também no texto de `observacoes`. A reimportação só preenche o título quando ele está vazio. Para a iniciação, os gatilhos mantêm `orientacoes.titulo_trabalho` e `iniciacao_cientifica.titulo` iguais (migração `20261128130000`).
+- **Outro programa (D-43).** Em mestrado, doutorado e pós-doutorado o parser lê `CODIGO-CURSO`, `CODIGO-INSTITUICAO` e o nome do curso/instituição (concluídas: `NOME-DO-CURSO`, `NOME-DA-INSTITUICAO`; em andamento: `NOME-CURSO`, `NOME-INSTITUICAO`). Se o curso não for o do P²CEM (código `60045698` ou `90000031`, ou nome com "engenharia de materiais" ou as siglas do programa, na UFS), a orientação **não é importada**: não cria orientação, discente nem egresso, e conta no resumo como "de outro programa". Sem curso e instituição no currículo, a orientação é mantida. Regra em `src/lib/lattes/programa.ts`. Iniciação e graduação não passam por essa regra.
+- **Iniciação (D-44).** A IC cria/usa uma ficha de discente com curso **Graduação**, separada da ficha de mestrado/doutorado do mesmo nome, e nunca a marca como Titulado. Várias IC do mesmo aluno com o mesmo orientador viram várias orientações (a chave de dedupe inclui o título do plano). A conclusão da ficha de graduação é a da IC mais recente. A lista de Discentes oculta a Graduação em "Todos"; há o filtro "Graduação (IC)".
+- **Patentes.** O XML do Lattes traz as datas inteiras: `DATA-PEDIDO-DE-DEPOSITO` e `DATA-DE-CONCESSAO` (DDMMAAAA) e `INSTITUICAO-DEPOSITO-REGISTRO`; `CATEGORIA` fica em `DETALHAMENTO-DA-PATENTE`. A patente entra se algum dos anos (depósito, concessão, desenvolvimento) cai na janela. Grava `ano_deposito` (depósito ou, sem ele, concessão) e o status "Concessão" quando há concessão.
+- **Vínculo com o docente (D-27).** O dono do currículo é vinculado à patente (`patentes_docentes`) e à produção técnica (`producao_tecnica_docentes`), inclusive quando o registro já existia (o vínculo é feito antes do UPDATE, porque a RLS só deixa o docente alterar o que está vinculado a ele). O docente logado só vincula a si mesmo. UPDATE barrado por RLS aparece no relatório como erro.
+- **Projetos.** O docente que importa vira participante também quando o projeto já existe com outro coordenador. Conferido em produção (28/11): a RLS de `projetos_participantes` já estava correta (staff ou o próprio docente); a migração `20261128120000`, aplicada em 28/11, apenas alinha o repositório com o banco real (as migrações antigas deixavam as políticas só para `admin`/`editor`).
+- **Dados preenchidos à mão (D-34).** A reimportação de uma orientação existente não sobrescreve início, término, título nem observações já preenchidos. A orientação concluída (que não traz início no Lattes) conclui a orientação em andamento do mesmo aluno em vez de criar outra. O término igual ao início (erro antigo) continua sendo corrigido para a orientação em andamento.
+- **Egressos.** Se o orientador do formado não for identificado (docente sem ID Lattes cadastrado), a mensagem de erro do relatório passa a dizer isso.
+
+Alunos de orientações já importadas antes dessas correções: ver `supabase/scripts/20261128_p42_limpeza_pos_import.sql` (somente relatório) e a pendência P-42.

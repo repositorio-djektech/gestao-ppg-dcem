@@ -22,8 +22,11 @@ import {
 import { toast } from 'sonner'
 import type { PublicacaoCoautorPrograma, Discente, Egresso } from '@/types/database'
 import { coautoresProgramaService } from '@/services/coautores-programa'
-import { cadastrarAlunoRapido, type DadosAlunoRapido } from '@/services/aluno-rapido'
-import { normalizarTitulo } from '@/lib/lattes/dedupe'
+import {
+  cadastrarAlunoRapido,
+  encontrarAlunoDuplicado,
+  type DadosAlunoRapido,
+} from '@/services/aluno-rapido'
 import { CadastroRapidoAluno } from './CadastroRapidoAluno'
 import { rotuloStatusDiscente, statusEfetivoDiscente } from '@/lib/discentes/status'
 import {
@@ -180,10 +183,8 @@ export function SeletorCoautoria({
       toast.info('Salve a publicação primeiro para vincular a coautoria.')
       return
     }
-    const chave = normalizarTitulo(dados.nome)
-    const jaExiste =
-      discentes.find((d) => normalizarTitulo(d.nome) === chave) ||
-      egressos.find((e) => normalizarTitulo(e.nome) === chave)
+    // D-35: um registro por curso. O mesmo nome em outro curso (mestrado e doutorado) não é duplicata.
+    const jaExiste = encontrarAlunoDuplicado(dados.nome, dados.tipoCurso, discentes, egressos)
     if (jaExiste) {
       toast.info(`"${jaExiste.nome}" já está cadastrado: escolha-o na lista acima.`)
       return
@@ -443,13 +444,16 @@ export function SeletorCoautoria({
           </div>
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] text-slate-500">
-              Não encontrou o aluno ou egresso? Ele pode não ter vindo do Lattes.
+              {numericId && !isNaN(numericId)
+                ? 'Não encontrou o aluno ou egresso? Ele pode não ter vindo do Lattes: cadastre-o aqui.'
+                : 'Para cadastrar um aluno ou egresso que não veio do Lattes, salve a publicação primeiro.'}
             </p>
             <Button
               type="button"
               variant="link"
               size="sm"
               className="h-7 px-1 text-xs"
+              disabled={!numericId || isNaN(numericId)}
               onClick={() => setMostrarCadastro((v) => !v)}
             >
               {mostrarCadastro ? 'Fechar cadastro' : 'Cadastrar novo aluno ou egresso'}

@@ -406,12 +406,22 @@ export function ImportarLattesDialog({
                         <span className="text-base font-bold text-slate-900">
                           {sec.totalValidos}
                         </span>
-                        {(sec.totalDuplicados > 0 || sec.totalForaQuadrienio > 0) && (
+                        {(sec.totalDuplicados > 0 ||
+                          sec.totalForaQuadrienio > 0 ||
+                          (sec.totalOutroPrograma ?? 0) > 0) && (
                           <span
                             className="text-[10px] text-slate-400"
-                            title={`Ignorados: ${sec.totalForaQuadrienio} fora do quadriênio, ${sec.totalDuplicados} duplicatas`}
+                            title={`Ignorados: ${sec.totalForaQuadrienio} fora do quadriênio, ${sec.totalDuplicados} duplicatas${
+                              (sec.totalOutroPrograma ?? 0) > 0
+                                ? `, ${sec.totalOutroPrograma} de outro programa`
+                                : ''
+                            }`}
                           >
-                            +{sec.totalDuplicados + sec.totalForaQuadrienio} ign.
+                            +
+                            {sec.totalDuplicados +
+                              sec.totalForaQuadrienio +
+                              (sec.totalOutroPrograma ?? 0)}{' '}
+                            ign.
                           </span>
                         )}
                       </div>
