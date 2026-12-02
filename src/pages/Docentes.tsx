@@ -303,6 +303,16 @@ export default function Docentes() {
     }
   }
 
+  // Busca geral do header (`?busca=nome`): preenche o filtro da lista e limpa o parâmetro da URL
+  useEffect(() => {
+    const busca = searchParams.get('busca')
+    if (busca === null) return
+    setSearchTerm(busca)
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete('busca')
+    setSearchParams(nextParams, { replace: true })
+  }, [searchParams, setSearchParams])
+
   // Consome o parâmetro de edição do próprio docente vindo da sidebar ou URL
   useEffect(() => {
     const solicitarEdicaoPropria = searchParams.get('solicitar-edicao-propria')
@@ -732,8 +742,8 @@ export default function Docentes() {
                 <TableHead className="text-left font-semibold text-slate-700 bg-[#e9effc] whitespace-nowrap">
                   Nome
                 </TableHead>
-                <TableHead className="text-left font-semibold text-slate-700 bg-[#e9effc] whitespace-nowrap">
-                  Scopus ID
+                <TableHead className="text-center font-semibold text-slate-700 bg-[#e9effc] whitespace-nowrap">
+                  Scopus ID / OpenAlex
                 </TableHead>
                 <TableHead className="text-left font-semibold text-slate-700 bg-[#e9effc] whitespace-nowrap">
                   Índice-H
@@ -741,11 +751,8 @@ export default function Docentes() {
                 <TableHead className="text-left font-semibold text-slate-700 bg-[#e9effc] whitespace-nowrap">
                   Bolsa CNPq
                 </TableHead>
-                <TableHead className="text-left font-semibold text-slate-700 bg-[#e9effc] whitespace-nowrap">
-                  OpenAlex
-                </TableHead>
                 <TableHead
-                  className="text-left font-semibold text-slate-700 bg-[#e9effc] whitespace-nowrap"
+                  className="text-center font-semibold text-slate-700 bg-[#e9effc] whitespace-nowrap"
                   title={
                     infoAvaliacao
                       ? `PDQ da avaliação de ${infoAvaliacao.ano} (produção ${infoAvaliacao.inicio}–${infoAvaliacao.fim}); nota de corte ${infoAvaliacao.corte}`
@@ -763,7 +770,7 @@ export default function Docentes() {
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <TableRow key={i} className="h-14">
-                    {Array.from({ length: 7 }).map((_, j) => (
+                    {Array.from({ length: 6 }).map((_, j) => (
                       <TableCell key={j} className="text-center py-3">
                         <Skeleton className="h-5 w-full" />
                       </TableCell>
@@ -873,51 +880,96 @@ export default function Docentes() {
                         </div>
                       </TableCell>
                       <TableCell className="text-center">
-                        <div className="flex justify-center items-center">
-                          {d.scopus_id ? (
-                            podeEditarEste ? (
-                              <button
-                                type="button"
-                                onClick={() => handleAbrirVinculo(d, 'scopus')}
-                                className="inline-flex items-center gap-1.5 group cursor-pointer focus:outline-none"
-                                title="Clique para gerenciar a vinculação Scopus"
-                              >
+                        <div className="flex flex-col items-center gap-1.5">
+                          <div className="flex justify-center items-center">
+                            {d.scopus_id ? (
+                              podeEditarEste ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleAbrirVinculo(d, 'scopus')}
+                                  className="inline-flex items-center gap-1.5 group cursor-pointer focus:outline-none"
+                                  title="Clique para gerenciar a vinculação Scopus"
+                                >
+                                  <Badge
+                                    variant="outline"
+                                    className="font-mono text-xs text-emerald-800 border-emerald-300 bg-emerald-50 hover:bg-emerald-100 transition-colors"
+                                  >
+                                    <Database className="h-3 w-3 text-emerald-600 mr-1" />
+                                    {d.scopus_id}
+                                  </Badge>
+                                </button>
+                              ) : (
                                 <Badge
                                   variant="outline"
-                                  className="font-mono text-xs text-emerald-800 border-emerald-300 bg-emerald-50 hover:bg-emerald-100 transition-colors"
+                                  className="font-mono text-xs text-emerald-800 border-emerald-300 bg-emerald-50"
                                 >
                                   <Database className="h-3 w-3 text-emerald-600 mr-1" />
                                   {d.scopus_id}
                                 </Badge>
-                              </button>
+                              )
+                            ) : podeEditarEste ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleAbrirVinculo(d, 'scopus')}
+                                className="h-7 px-2 text-xs gap-1 text-orange-700 hover:text-orange-800 border-orange-300 hover:border-orange-400 bg-orange-50 hover:bg-orange-100 transition-colors"
+                                title="Buscar autor no Scopus"
+                              >
+                                <Database className="h-3 w-3 text-orange-600" />
+                                <span className="font-medium">Buscar Scopus</span>
+                              </Button>
                             ) : (
                               <Badge
                                 variant="outline"
-                                className="font-mono text-xs text-emerald-800 border-emerald-300 bg-emerald-50"
+                                className="font-mono text-xs text-orange-700 border-orange-300 bg-orange-50"
                               >
-                                <Database className="h-3 w-3 text-emerald-600 mr-1" />
-                                {d.scopus_id}
+                                Buscar Scopus
                               </Badge>
-                            )
-                          ) : podeEditarEste ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleAbrirVinculo(d, 'scopus')}
-                              className="h-7 px-2 text-xs gap-1 text-orange-700 hover:text-orange-800 border-orange-300 hover:border-orange-400 bg-orange-50 hover:bg-orange-100 transition-colors"
-                              title="Buscar autor no Scopus"
-                            >
-                              <Database className="h-3 w-3 text-orange-600" />
-                              <span className="font-medium">Buscar Scopus</span>
-                            </Button>
-                          ) : (
-                            <Badge
-                              variant="outline"
-                              className="font-mono text-xs text-orange-700 border-orange-300 bg-orange-50"
-                            >
-                              Buscar Scopus
-                            </Badge>
-                          )}
+                            )}
+                          </div>
+                          <div className="flex justify-center items-center">
+                            {d.openalex_id ? (
+                              podeEditarEste ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleAbrirVinculo(d, 'openalex')}
+                                  className="inline-flex items-center gap-1.5 group cursor-pointer focus:outline-none"
+                                  title="Clique para alterar a vinculação OpenAlex"
+                                >
+                                  <Badge
+                                    variant="outline"
+                                    className="font-mono text-xs text-indigo-700 border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 transition-colors"
+                                  >
+                                    {d.openalex_id}
+                                  </Badge>
+                                </button>
+                              ) : (
+                                <Badge
+                                  variant="outline"
+                                  className="font-mono text-xs text-indigo-700 border-indigo-200 bg-indigo-50/70"
+                                >
+                                  {d.openalex_id}
+                                </Badge>
+                              )
+                            ) : podeEditarEste ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleAbrirVinculo(d, 'openalex')}
+                                className="h-7 px-2.5 text-xs gap-1.5 text-orange-700 hover:text-orange-800 border-orange-300 hover:border-orange-400 bg-orange-50 hover:bg-orange-100 transition-colors"
+                                title="Buscar autor no OpenAlex"
+                              >
+                                <span className="font-medium">Buscar OpenAlex</span>
+                              </Button>
+                            ) : (
+                              <Badge
+                                variant="outline"
+                                className="font-mono text-xs text-orange-700 border-orange-300 bg-orange-50"
+                              >
+                                Buscar OpenAlex
+                              </Badge>
+                            )}
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell className="text-center font-medium text-slate-700">
@@ -937,52 +989,7 @@ export default function Docentes() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-center">
-                        <div className="flex justify-center items-center">
-                          {d.openalex_id ? (
-                            podeEditarEste ? (
-                              <button
-                                type="button"
-                                onClick={() => handleAbrirVinculo(d, 'openalex')}
-                                className="inline-flex items-center gap-1.5 group cursor-pointer focus:outline-none"
-                                title="Clique para alterar a vinculação OpenAlex"
-                              >
-                                <Badge
-                                  variant="outline"
-                                  className="font-mono text-xs text-indigo-700 border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 transition-colors"
-                                >
-                                  {d.openalex_id}
-                                </Badge>
-                              </button>
-                            ) : (
-                              <Badge
-                                variant="outline"
-                                className="font-mono text-xs text-indigo-700 border-indigo-200 bg-indigo-50/70"
-                              >
-                                {d.openalex_id}
-                              </Badge>
-                            )
-                          ) : podeEditarEste ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleAbrirVinculo(d, 'openalex')}
-                              className="h-7 px-2.5 text-xs gap-1.5 text-orange-700 hover:text-orange-800 border-orange-300 hover:border-orange-400 bg-orange-50 hover:bg-orange-100 transition-colors"
-                              title="Buscar autor no OpenAlex"
-                            >
-                              <span className="font-medium">Buscar OpenAlex</span>
-                            </Button>
-                          ) : (
-                            <Badge
-                              variant="outline"
-                              className="font-mono text-xs text-orange-700 border-orange-300 bg-orange-50"
-                            >
-                              Buscar OpenAlex
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-left font-medium text-slate-500">
+                      <TableCell className="text-center font-medium text-slate-500">
                         {(() => {
                           const av = pdqPorDocente.get(Number(d.id))
                           const pdq = av?.pdq_detalhes?.pdq
@@ -1012,7 +1019,7 @@ export default function Docentes() {
                             className={
                               destacarOlhoLaranja
                                 ? 'h-8 w-8 text-orange-500 hover:text-orange-600 hover:bg-orange-50 shrink-0'
-                                : 'h-8 w-8 text-slate-600 hover:text-primary hover:bg-primary/10 shrink-0'
+                                : 'h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 shrink-0'
                             }
                             title={
                               destacarOlhoLaranja
@@ -1025,7 +1032,7 @@ export default function Docentes() {
                               className={
                                 destacarOlhoLaranja
                                   ? 'h-4 w-4 text-orange-500 stroke-[2.2]'
-                                  : 'h-4 w-4'
+                                  : 'h-4 w-4 text-emerald-600'
                               }
                             />
                           </Button>
@@ -1059,7 +1066,7 @@ export default function Docentes() {
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-32 text-center text-slate-500">
+                  <TableCell colSpan={6} className="h-32 text-center text-slate-500">
                     Nenhum docente encontrado.
                   </TableCell>
                 </TableRow>

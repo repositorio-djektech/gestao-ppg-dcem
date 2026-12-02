@@ -52,10 +52,11 @@
 }
 
 @layer utilities {
-  /* Scrollbar fina, translúcida e suave para a barra lateral */
+  /* Barra lateral: a barra de rolagem fica invisível e só aparece com o mouse sobre a sidebar
+     (aberta ou fechada). A trilha continua reservada, então o conteúdo não se desloca. */
   .sidebar-scrollbar {
     scrollbar-width: thin;
-    scrollbar-color: rgba(203, 213, 225, 0.6) transparent; /* slate-300 bem suave */
+    scrollbar-color: transparent transparent;
   }
 
   .sidebar-scrollbar::-webkit-scrollbar {
@@ -68,20 +69,28 @@
   }
 
   .sidebar-scrollbar::-webkit-scrollbar-thumb {
-    background-color: rgba(203, 213, 225, 0.6); /* slate-300 claro / 50% mais claro */
+    background-color: transparent;
     border-radius: 9999px;
   }
 
-  .sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(148, 163, 184, 0.7); /* slate-400 no hover */
+  .sidebar-root:hover .sidebar-scrollbar {
+    scrollbar-color: rgba(148, 163, 184, 0.4) transparent; /* slate-400 clara */
   }
 
-  .dark .sidebar-scrollbar {
-    scrollbar-color: rgba(82, 82, 91, 0.5) transparent;
+  .sidebar-root:hover .sidebar-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.4);
   }
 
-  .dark .sidebar-scrollbar::-webkit-scrollbar-thumb {
-    background-color: rgba(82, 82, 91, 0.5);
+  .sidebar-root:hover .sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(148, 163, 184, 0.65); /* um pouco mais forte sob o ponteiro */
+  }
+
+  .dark .sidebar-root:hover .sidebar-scrollbar {
+    scrollbar-color: rgba(82, 82, 91, 0.6) transparent;
+  }
+
+  .dark .sidebar-root:hover .sidebar-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(82, 82, 91, 0.6);
   }
 
   /* Barra de rolagem nativa estilizada no modelo do editor de tabelas do Supabase:

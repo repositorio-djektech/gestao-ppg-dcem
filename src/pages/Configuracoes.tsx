@@ -285,7 +285,7 @@ export default function Configuracoes() {
   return (
     <div className="flex-1 p-4 md:p-6 space-y-6 max-w-5xl mx-auto w-full">
       <div className="flex items-center gap-3">
-        <Settings className="h-6 w-6 text-slate-600" aria-hidden />
+        <Settings className="h-6 w-6 text-primary shrink-0" aria-hidden />
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Configurações</h1>
           <p className="text-sm text-slate-600">
@@ -453,7 +453,7 @@ export default function Configuracoes() {
                 <TableRow>
                   <TableHead>Ano da avaliação</TableHead>
                   <TableHead>Produção considerada</TableHead>
-                  <TableHead>Nota de corte</TableHead>
+                  <TableHead className="text-center">Nota de corte</TableHead>
                   <TableHead>Observação</TableHead>
                   {podeEditar && <TableHead className="text-right">Ações</TableHead>}
                 </TableRow>
@@ -467,7 +467,7 @@ export default function Configuracoes() {
                       <TableCell>
                         {j.anoInicio}–{j.anoFim}
                       </TableCell>
-                      <TableCell>{n.notaCorte}</TableCell>
+                      <TableCell className="text-center">{n.notaCorte}</TableCell>
                       <TableCell className="text-slate-600">{n.observacao || '—'}</TableCell>
                       {podeEditar && (
                         <TableCell className="text-right whitespace-nowrap">

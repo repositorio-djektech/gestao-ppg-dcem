@@ -7,6 +7,7 @@ import { impactosVinculosService } from '@/services/impactos-vinculos'
 import { patentesDocentesService } from '@/services/vinculos-docentes-registro'
 import { useAutoriaDocente } from '@/hooks/use-autoria-docente'
 import { Badge } from '@/components/ui/badge'
+import { BadgesDocentes } from '@/components/BadgesDocentes'
 import { Lightbulb } from 'lucide-react'
 import type { Patente, ImpactoSocial } from '@/types/database'
 import {
@@ -155,7 +156,17 @@ export default function PatentesPage() {
   )
 
   const columns: ColumnDef<Patente>[] = [
-    { key: 'titulo', label: 'Título', className: 'font-medium text-slate-900' },
+    {
+      key: 'titulo',
+      label: 'Título',
+      className: 'font-medium text-slate-900 min-w-[16rem] !whitespace-normal',
+      // Título em no máximo 3 linhas
+      render: (p) => (
+        <div className="line-clamp-3" title={p.titulo}>
+          {p.titulo}
+        </div>
+      ),
+    },
     {
       key: 'tipo',
       label: 'Tipo',
@@ -182,8 +193,12 @@ export default function PatentesPage() {
     },
     {
       key: 'autores',
-      label: 'Autores',
-      render: (p) => <span className="text-sm text-slate-600 line-clamp-1">{p.autores}</span>,
+      label: 'Autores DCEM',
+      className: '!whitespace-normal',
+      // Só os docentes do PPG vinculados à patente
+      render: (p) => (
+        <BadgesDocentes docentes={autoria.docentesVinculadosAoRegistro(Number(p.id))} />
+      ),
     },
     {
       key: 'inpi',

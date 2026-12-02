@@ -28,7 +28,8 @@ export function useAutoriaDocente(servico: ServicoVinculos, coluna: ColunaRegist
   const recarregar = useCallback(async () => {
     try {
       setVinculos(await servico.listarTodos())
-      if (!isDocente) setDocentes(await docentesService.list())
+      // Os nomes dos docentes autores aparecem na listagem para todos os perfis
+      setDocentes(await docentesService.list())
     } catch (err) {
       console.error('Erro ao carregar os vínculos de docentes:', err)
     }
@@ -71,6 +72,15 @@ export function useAutoriaDocente(servico: ServicoVinculos, coluna: ColunaRegist
     [vinculos, coluna],
   )
 
+  /** Docentes do PPG vinculados ao registro (para os badges da listagem). */
+  const docentesVinculadosAoRegistro = useCallback(
+    (registroId: number): Docente[] =>
+      docentesDoRegistro(registroId)
+        .map((id) => docentes.find((d) => Number(d.id) === Number(id)))
+        .filter((d): d is Docente => Boolean(d)),
+    [docentesDoRegistro, docentes],
+  )
+
   /** Campo do formulário para a coordenação escolher os docentes autores (docente não vê). */
   const campoDocentesAutores: FieldDef | null = isDocente
     ? null
@@ -100,6 +110,7 @@ export function useAutoriaDocente(servico: ServicoVinculos, coluna: ColunaRegist
     filtrarLista,
     salvarVinculos,
     docentesDoRegistro,
+    docentesVinculadosAoRegistro,
     campoDocentesAutores,
   }
 }

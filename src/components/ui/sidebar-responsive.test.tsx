@@ -12,8 +12,10 @@ import { AppSidebar } from '@/components/AppSidebar'
 import { AppHeader } from '@/components/AppHeader'
 
 // Mock useAuth
+const mockAuth = vi.hoisted(() => ({ isCoordenador: false }))
 vi.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({
+    isCoordenador: mockAuth.isCoordenador,
     session: { user: { id: 'test-user' } },
     profile: { name: 'Prof. Teste', email: 'teste@ufs.br', role: 'suporte' },
     loading: false,
@@ -70,10 +72,14 @@ describe('Responsividade Sidebar e Header (Mobile e Tablet Portrait)', () => {
 
   it('4. AppHeader renderiza botão de alternância à esquerda da busca e badge 2025 - 2028 à direita sem avatar', () => {
     const onToggle = vi.fn()
-    const html = renderToString(<AppHeader onToggleSidebar={onToggle} sidebarOpen={false} />)
+    const html = renderToString(
+      <MemoryRouter>
+        <AppHeader onToggleSidebar={onToggle} sidebarOpen={false} />
+      </MemoryRouter>,
+    )
 
     expect(html).toContain('Expandir menu lateral')
-    expect(html).toContain('Pesquisar...')
+    expect(html).toContain('Pesquisar discentes ou docentes')
     expect(html).toContain('2025 - 2028')
     expect(html).not.toContain('Sair da conta') // Avatar e dropdown removidos do Header
   })
@@ -119,22 +125,39 @@ describe('Responsividade Sidebar e Header (Mobile e Tablet Portrait)', () => {
       </MemoryRouter>,
     )
 
-    // Header fixo separado com linha border-b e alinhado com AppHeader (h-16 border-b border-neutral-200)
+    // Header fixo separado com linha border-b e alinhado com AppHeader (h-16 border-b)
     expect(html).toContain('h-16')
-    expect(html).toContain('border-b border-neutral-200')
+    expect(html).toContain('border-b border-sky-200')
     // Rodapé fixo separado com linha border-t
-    expect(html).toContain('border-t border-neutral-200')
+    expect(html).toContain('border-t border-sky-200')
     // Lista de links com container de scroll próprio
     expect(html).toContain('overflow-y-auto')
     // Scrollbar fina e sutil sem gutter reservado
     expect(html).toContain('sidebar-scrollbar')
   })
 
-  it('9. AppHeader possui badge 2025 - 2028 sem efeito hover (pointer-events-none, cursor-default)', () => {
-    const html = renderToString(<AppHeader />)
-    expect(html).toContain('2025 - 2028')
-    expect(html).toContain('pointer-events-none')
-    expect(html).toContain('cursor-default')
+  it('9. badge do período fica inerte sem acesso e vira link para Configurações com acesso', () => {
+    const semAcesso = renderToString(
+      <MemoryRouter>
+        <AppHeader />
+      </MemoryRouter>,
+    )
+    expect(semAcesso).toContain('2025 - 2028')
+    expect(semAcesso).toContain('pointer-events-none')
+    expect(semAcesso).not.toContain('href="/configuracoes"')
+
+    mockAuth.isCoordenador = true
+    try {
+      const comAcesso = renderToString(
+        <MemoryRouter>
+          <AppHeader />
+        </MemoryRouter>,
+      )
+      expect(comAcesso).toContain('href="/configuracoes"')
+      expect(comAcesso).toContain('cursor-pointer')
+    } finally {
+      mockAuth.isCoordenador = false
+    }
   })
 
   it('10. SidebarProvider e AppSidebar inicializam fechados no mobile (< 1024px) e abertos no desktop (>= 1024px)', () => {

@@ -1171,10 +1171,10 @@ export default function Reconducao({ carregarDadosFn }: ReconducaoProps = {}) {
                             e.stopPropagation()
                             handleAbrirDetalhes(doc)
                           }}
-                          className="h-8 px-2 text-xs text-primary hover:text-primary hover:bg-primary/10 gap-1.5"
+                          className="h-8 px-2 text-xs text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 gap-1.5"
                           data-testid={`btn-detalhes-${doc.docente_id}`}
                         >
-                          <Eye className="h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5 text-emerald-600" />
                           <span className="hidden sm:inline">Evidências</span>
                         </Button>
                       </TableCell>

@@ -46,6 +46,11 @@ import {
   Trophy,
   LogOut,
   PanelLeftClose,
+  Headset,
+  ShieldCheck,
+  ClipboardPen,
+  Landmark,
+  User,
 } from 'lucide-react'
 
 export const PAGE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -73,6 +78,15 @@ export const PAGE_ICONS: Record<string, React.ComponentType<{ className?: string
   '/mobilidade': Plane,
   '/impacto-social': HeartHandshake,
   '/premiacoes': Trophy,
+}
+
+/** Ícone semântico do papel do usuário logado (no lugar da inicial do nome). */
+export const ICONES_PAPEL: Record<string, React.ComponentType<{ className?: string }>> = {
+  suporte: Headset,
+  coordenador: ShieldCheck,
+  auxiliar: ClipboardPen,
+  docente: GraduationCap,
+  capes: Landmark,
 }
 
 export const Logo = () => {
@@ -137,14 +151,9 @@ const navSections: NavSection[] = [
         icon: <BarChart3 className="h-5 w-5 shrink-0" />,
       },
       {
-        label: 'Desempenho dos Docentes',
+        label: 'Desempenho',
         href: '/desempenho-docentes',
         icon: <TrendingUp className="h-5 w-5 shrink-0" />,
-      },
-      {
-        label: 'Políticas afirmativas',
-        href: '/politicas-afirmativas',
-        icon: <Accessibility className="h-5 w-5 shrink-0" />,
       },
     ],
   },
@@ -165,6 +174,11 @@ const navSections: NavSection[] = [
         label: 'Egressos',
         href: '/egressos',
         icon: <UserCheck className="h-5 w-5 shrink-0" />,
+      },
+      {
+        label: 'Políticas afirmativas',
+        href: '/politicas-afirmativas',
+        icon: <Accessibility className="h-5 w-5 shrink-0" />,
       },
     ],
   },
@@ -260,6 +274,7 @@ function SidebarContentWithSections({ onNavigate }: SidebarContentProps = {}) {
   const navigate = useNavigate()
   const { profile, role, isSuporte, isCoordenador, signOut } = useAuth()
   const [showLogoutModal, setShowLogoutModal] = useState(false)
+  const IconePapel = (role && ICONES_PAPEL[role]) || User
 
   // Apenas 'suporte' e 'coordenador' têm acesso ao módulo administrativo de Gestão de Usuários
   const podeAcessarUsuarios = isSuporte || isCoordenador
@@ -296,29 +311,25 @@ function SidebarContentWithSections({ onNavigate }: SidebarContentProps = {}) {
   })
 
   return (
-    <div className="flex flex-col h-full justify-between">
+    <div className="sidebar-root flex flex-col h-full justify-between">
       {/* Cabeçalho fixo da Sidebar com a mesma altura e linha horizontal que o AppHeader (h-16) */}
-      <div className="h-16 border-b border-neutral-200 dark:border-neutral-800 shadow-sm shrink-0 bg-inherit flex items-center px-2">
-        <div
-          className={cn(
-            'flex items-center min-w-0 w-full',
-            open ? 'justify-between px-1.5' : 'justify-center',
-          )}
-        >
+      <div className="h-16 border-b border-sky-200 dark:border-neutral-800 shrink-0 bg-white dark:bg-neutral-900 flex items-center px-2">
+        <div className={cn('flex items-center min-w-0 w-full', !open && 'justify-center')}>
           {open ? (
             <>
-              <div className="min-w-0 flex-1">
-                <Logo />
-              </div>
+              {/* Fechar à esquerda da logo, com o ícone alinhado aos ícones do menu (px-2.5) */}
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="hidden lg:flex p-1.5 rounded-md text-slate-600 hover:text-slate-900 dark:text-neutral-300 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-neutral-800 transition-colors shrink-0 items-center justify-center cursor-pointer"
+                className="hidden lg:flex px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 dark:text-neutral-300 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-neutral-800 transition-colors shrink-0 items-center justify-center cursor-pointer"
                 title="Recolher menu lateral"
                 aria-label="Recolher menu lateral"
               >
                 <PanelLeftClose className="h-5 w-5" />
               </button>
+              <div className="min-w-0 flex-1">
+                <Logo />
+              </div>
             </>
           ) : (
             <LogoIcon />
@@ -327,13 +338,20 @@ function SidebarContentWithSections({ onNavigate }: SidebarContentProps = {}) {
       </div>
 
       {/* Navegação rolável: apenas a lista de links tem scroll vertical */}
-      <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden px-2 py-3 min-h-0 sidebar-scrollbar [scrollbar-gutter:auto]">
+      <div
+        className={cn(
+          'flex flex-col flex-1 overflow-y-auto overflow-x-hidden py-3 min-h-0 sidebar-scrollbar',
+          // Recolhida: a faixa da barra de rolagem é reservada nos dois lados e o padding lateral sai,
+          // para os ícones ficarem no centro da largura mesmo com barra de rolagem clássica
+          open ? 'px-2 [scrollbar-gutter:auto]' : 'px-0 [scrollbar-gutter:stable_both-edges]',
+        )}
+      >
         {/* Grupos de navegação — gap-6 quando fechada (+50% vs gap-4 quando aberta) */}
         <div className={cn('flex flex-col transition-all duration-150', open ? 'gap-4' : 'gap-6')}>
           {visibleSections.map((section) => (
             <div key={section.title} className="flex flex-col gap-1 items-stretch">
               {open && (
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-primary/70 px-2 pt-1 truncate">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-primary/80 px-2 pt-1 truncate">
                   {section.title}
                 </span>
               )}
@@ -382,11 +400,11 @@ function SidebarContentWithSections({ onNavigate }: SidebarContentProps = {}) {
       </div>
 
       {/* Rodapé alinhado em linha única — avatar/dados + botão de LogOut à direita */}
-      <div className="p-2 border-t border-neutral-200 dark:border-neutral-800 shrink-0 bg-inherit">
+      <div className="min-h-16 px-2 border-t border-sky-200 dark:border-neutral-800 shrink-0 bg-white dark:bg-neutral-900 flex items-center">
         <div
           className={cn(
-            'flex items-center gap-2 rounded-md',
-            open ? 'justify-between px-1.5 py-1' : 'flex-col justify-center gap-2',
+            'flex items-center rounded-md w-full',
+            open ? 'justify-between gap-2 px-1.5 py-1' : 'flex-col justify-center gap-1',
           )}
         >
           {/* Identificação do Usuário */}
@@ -409,8 +427,8 @@ function SidebarContentWithSections({ onNavigate }: SidebarContentProps = {}) {
             }
           >
             <Avatar className="h-7 w-7 border border-neutral-200 dark:border-neutral-700 shrink-0">
-              <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
-                {profile?.name?.charAt(0) ?? 'U'}
+              <AvatarFallback className="bg-primary text-primary-foreground">
+                <IconePapel className="h-4 w-4" aria-hidden />
               </AvatarFallback>
             </Avatar>
             {open && (
@@ -433,7 +451,7 @@ function SidebarContentWithSections({ onNavigate }: SidebarContentProps = {}) {
             onClick={() => setShowLogoutModal(true)}
             className={cn(
               'p-1.5 rounded-md text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer shrink-0 flex items-center justify-center',
-              !open && 'w-8 h-8',
+              !open && 'w-7 h-7 !p-0',
             )}
             title="Sair do sistema"
             aria-label="Sair do sistema"
@@ -494,7 +512,7 @@ export function AppSidebar({ open: openProp, setOpen: setOpenProp }: AppSidebarP
   return (
     <Sidebar open={open} setOpen={setOpen}>
       {/* Sidebar com borda vertical nítida à direita e leve sombra */}
-      <SidebarBody className="bg-white dark:bg-neutral-900 border-r border-neutral-200 dark:border-neutral-800 shadow-sm">
+      <SidebarBody className="bg-sky-100 dark:bg-neutral-900 border-r border-sky-200 dark:border-neutral-800 shadow-sm">
         <SidebarContentWithSections onNavigate={handleNavigate} />
       </SidebarBody>
     </Sidebar>

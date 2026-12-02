@@ -92,6 +92,7 @@ export default function IniciacaoCientificaPage() {
     {
       key: 'bolsa_cnpq' as any,
       label: 'Bolsa',
+      className: 'text-center',
       render: (item) => {
         if (!item.bolsa_cnpq) return <span className="text-slate-400">—</span>
         return (
@@ -120,13 +121,18 @@ export default function IniciacaoCientificaPage() {
         if (!item.docente_orientador_id) return <span className="text-slate-400">—</span>
         const doc = docentes.find((d) => String(d.id) === String(item.docente_orientador_id))
         if (!doc) return <span className="text-slate-400">—</span>
-        return <DocenteNome nome={doc.nome} status={doc.status} />
+        // Nome do orientador quebra em no máximo 2 linhas
+        return (
+          <div className="line-clamp-2 min-w-[9rem] max-w-[14rem]" title={doc.nome}>
+            <DocenteNome nome={doc.nome} status={doc.status} />
+          </div>
+        )
       },
     },
     {
       key: 'titulo',
       label: 'Título / Projeto',
-      className: 'max-w-md truncate',
+      className: 'min-w-[16rem] max-w-md !whitespace-normal',
       render: (item) => {
         let projetoTitulo = ''
         if (item.projeto_id) {
@@ -134,13 +140,17 @@ export default function IniciacaoCientificaPage() {
           if (proj) projetoTitulo = proj.titulo
         }
         return (
-          <div className="space-y-0.5">
-            <div className="font-medium text-slate-900 truncate" title={item.titulo}>
+          // Mínimo de 2 linhas e máximo de 3: com projeto, título em até 2 linhas + projeto em 1
+          <div className="space-y-0.5 min-h-[2.5rem]">
+            <div
+              className={`font-medium text-slate-900 ${projetoTitulo ? 'line-clamp-2' : 'line-clamp-3'}`}
+              title={item.titulo}
+            >
               {item.titulo || '—'}
             </div>
             {projetoTitulo && (
               <div
-                className="text-[11px] text-slate-500 truncate"
+                className="text-[11px] text-slate-500 line-clamp-1"
                 title={`Projeto: ${projetoTitulo}`}
               >
                 Proj: {projetoTitulo}

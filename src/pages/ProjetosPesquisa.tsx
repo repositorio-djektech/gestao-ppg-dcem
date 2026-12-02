@@ -465,16 +465,16 @@ export default function ProjetosPesquisa() {
               className="bg-blue-50 text-blue-700 border-blue-200 text-[11px]"
             >
               <ShieldCheck className="h-3 w-3 mr-1 text-blue-600" />
-              {coordNome ? coordNome.split(' ')[0] : 'Coord.'} (Coord.)
+              {coordNome || 'Coord.'} (Coord.)
             </Badge>
           )
         }
 
         return (
-          <div className="flex flex-wrap gap-1 max-w-[240px]">
+          <div className="flex flex-col items-start gap-1">
             {parts.map((part) => {
               const nome = docenteMap[part.docente_id]
-              const primeiroNome = nome ? nome.split(' ')[0] : `#${part.docente_id}`
+              const nomeCompleto = nome || `#${part.docente_id}`
               const isCoord =
                 part.papel?.toLowerCase() === 'coordenador' ||
                 Number(part.docente_id) === Number(p.coordenador_id)
@@ -494,7 +494,7 @@ export default function ProjetosPesquisa() {
                   ) : (
                     <UserCheck className="h-3 w-3 mr-1 text-slate-500" />
                   )}
-                  {primeiroNome} ({isCoord ? 'Coord.' : 'Part.'})
+                  {nomeCompleto} ({isCoord ? 'Coord.' : 'Part.'})
                 </Badge>
               )
             })}
@@ -532,12 +532,16 @@ export default function ProjetosPesquisa() {
     {
       key: 'inicio',
       label: 'Início',
+      className: 'text-center',
       render: (p) => exibirMesAno(p.inicio) || <span className="text-slate-400">—</span>,
     },
     {
       key: 'fim',
       label: 'Término',
-      render: (p) => exibirMesAno(p.fim) || <span className="text-slate-400">—</span>,
+      className: 'text-center',
+      // Sem data de término o projeto segue em andamento
+      render: (p) =>
+        exibirMesAno(p.fim) || <span className="font-medium text-slate-700">Atual</span>,
     },
     {
       key: 'financiamento',

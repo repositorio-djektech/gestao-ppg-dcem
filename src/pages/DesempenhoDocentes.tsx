@@ -116,7 +116,7 @@ export default function DesempenhoDocentes() {
             .
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <span className="text-xs font-medium text-slate-600 shrink-0">Ano da avaliação:</span>
           <Select value={String(anoAvaliacao)} onValueChange={(v) => setAnoAvaliacao(Number(v))}>
             <SelectTrigger
@@ -141,23 +141,23 @@ export default function DesempenhoDocentes() {
             size="sm"
             onClick={carregar}
             disabled={carregando}
-            className="h-9"
+            className="inline-flex items-center justify-center gap-2 border-blue-300 bg-white hover:bg-blue-50 text-blue-700 h-9 px-3.5 text-sm font-medium flex-1 sm:flex-initial cursor-pointer"
           >
             <RefreshCw
-              className={`h-4 w-4 mr-1.5 ${carregando ? 'animate-spin' : ''}`}
+              className={`h-4 w-4 text-blue-600 shrink-0 ${carregando ? 'animate-spin' : ''}`}
               aria-hidden
             />
-            Atualizar
+            <span>Atualizar</span>
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={exportarCsv}
             disabled={carregando || linhas.length === 0}
-            className="h-9 border-emerald-400 text-emerald-700 hover:bg-emerald-50"
+            className="inline-flex items-center justify-center gap-2 border-emerald-400 bg-white hover:bg-emerald-50 text-emerald-700 h-9 px-3.5 text-sm font-medium flex-1 sm:flex-initial cursor-pointer"
           >
-            <FileSpreadsheet className="h-4 w-4 mr-1.5" aria-hidden />
-            Exportar CSV
+            <FileSpreadsheet className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden />
+            <span>Exportar CSV</span>
           </Button>
         </div>
       </div>

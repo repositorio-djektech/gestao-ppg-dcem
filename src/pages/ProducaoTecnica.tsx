@@ -6,6 +6,7 @@ import { impactoSocialService } from '@/services/impacto-social'
 import { impactosVinculosService } from '@/services/impactos-vinculos'
 import { producaoTecnicaDocentesService } from '@/services/vinculos-docentes-registro'
 import { useAutoriaDocente } from '@/hooks/use-autoria-docente'
+import { BadgesDocentes } from '@/components/BadgesDocentes'
 import { Badge } from '@/components/ui/badge'
 import { Wrench } from 'lucide-react'
 import type { ProducaoTecnica, ImpactoSocial } from '@/types/database'
@@ -153,9 +154,11 @@ export default function ProducaoTecnicaPage() {
     { key: 'ano', label: 'Ano' },
     {
       key: 'autores',
-      label: 'Autores',
+      label: 'Autores DCEM',
+      className: '!whitespace-normal',
+      // Só os docentes do PPG vinculados à produção
       render: (p) => (
-        <span className="text-sm text-slate-600 line-clamp-1">{p.autores || '-'}</span>
+        <BadgesDocentes docentes={autoria.docentesVinculadosAoRegistro(Number(p.id))} />
       ),
     },
     {

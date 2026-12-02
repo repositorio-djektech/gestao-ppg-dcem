@@ -5,6 +5,7 @@ import { publicacoesService } from '@/services/publicacoes'
 import { discentesService } from '@/services/discentes'
 import { egressosService } from '@/services/egressos'
 import { docentesService } from '@/services/docentes'
+import { urlDoi } from '@/lib/publicacoes/doi'
 import { coautoresProgramaService } from '@/services/coautores-programa'
 import { publicacoesDocentesService } from '@/services/publicacoes-docentes'
 import {
@@ -1249,7 +1250,7 @@ export default function Publicacoes() {
                 <TableHead className="font-semibold text-left text-slate-700 bg-[#e9effc] whitespace-nowrap">
                   Docentes Autores
                 </TableHead>
-                <TableHead className="font-semibold text-left text-slate-700 bg-[#e9effc] whitespace-nowrap">
+                <TableHead className="min-w-[18rem] font-semibold text-left text-slate-700 bg-[#e9effc] whitespace-nowrap">
                   Periódico
                 </TableHead>
                 <TableHead className="font-semibold text-left text-slate-700 bg-[#e9effc] whitespace-nowrap">
@@ -1331,7 +1332,7 @@ export default function Publicacoes() {
                         </div>
                         <div className="text-xs text-slate-500">{toTitleCase(p.autores)}</div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-center">
                         {getQualisBadge(
                           p.estrato_qualis,
                           p.qualis_origem,
@@ -1340,12 +1341,9 @@ export default function Publicacoes() {
                       </TableCell>
                       <TableCell>
                         {docentesVinculados.length > 0 ? (
-                          <div className="flex flex-wrap gap-1 max-w-[160px]">
+                          <div className="flex flex-col items-start gap-1">
                             {docentesVinculados.map((doc) => {
-                              const nomes = toTitleCase(doc.nome).trim().split(' ')
-                              const primeiro = nomes[0]
-                              const ultimo = nomes.length > 1 ? nomes[nomes.length - 1] : ''
-                              const exibicao = ultimo ? `${primeiro[0]}. ${ultimo}` : primeiro
+                              const exibicao = toTitleCase(doc.nome).trim()
                               return (
                                 <Badge
                                   key={doc.id}
@@ -1374,7 +1372,10 @@ export default function Publicacoes() {
                           <span className="text-xs text-slate-400">—</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-slate-700">{toTitleCase(p.periodico)}</TableCell>
+                      <TableCell className="min-w-[18rem] text-slate-700">
+                        {/* No mínimo 3 linhas de altura, para o nome do periódico respirar */}
+                        <div className="min-h-[3lh]">{toTitleCase(p.periodico)}</div>
+                      </TableCell>
                       <TableCell className="font-medium">{p.ano}</TableCell>
                       <TableCell className="font-mono text-xs font-semibold text-slate-800">
                         {textoFatorImpacto(p) || '—'}
@@ -1418,8 +1419,22 @@ export default function Publicacoes() {
                           )
                         })()}
                       </TableCell>
-                      <TableCell className="font-mono text-sm text-primary hover:underline cursor-pointer">
-                        {p.doi || '—'}
+                      <TableCell className="font-mono text-sm">
+                        {(() => {
+                          const href = urlDoi(p.doi)
+                          if (!href) return p.doi || '—'
+                          return (
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline"
+                              title={`Abrir ${href}`}
+                            >
+                              {p.doi}
+                            </a>
+                          )
+                        })()}
                       </TableCell>
                       <TableCell className="text-xs text-slate-600">
                         {p.justificativa?.trim() ? (

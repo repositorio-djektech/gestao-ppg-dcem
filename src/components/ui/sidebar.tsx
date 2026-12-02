@@ -105,11 +105,11 @@ export const DesktopSidebar = ({
   return (
     <motion.div
       className={cn(
-        'h-full hidden lg:flex lg:flex-col bg-white dark:bg-neutral-900 w-[240px] flex-shrink-0',
+        'h-full hidden lg:flex lg:flex-col bg-sky-100 dark:bg-neutral-900 w-[264px] flex-shrink-0',
         className,
       )}
       animate={{
-        width: animate ? (open ? '240px' : '55px') : '240px',
+        width: animate ? (open ? '264px' : '60.5px') : '264px',
       }}
       transition={{ type: 'spring', stiffness: 450, damping: 35 }}
       {...props}
@@ -147,7 +147,7 @@ export const MobileSidebar = ({ className, children, ...props }: React.Component
                 damping: 35,
               }}
               className={cn(
-                'fixed inset-y-0 left-0 max-w-[78vw] sm:max-w-[256px] w-full bg-white dark:bg-neutral-900 p-4 z-[100] flex flex-col justify-between shadow-2xl border-r border-neutral-200 dark:border-neutral-800 overflow-hidden',
+                'fixed inset-y-0 left-0 max-w-[78vw] sm:max-w-[256px] w-full bg-sky-100 dark:bg-neutral-900 p-4 z-[100] flex flex-col justify-between shadow-2xl border-r border-neutral-200 dark:border-neutral-800 overflow-hidden',
                 className,
               )}
             >

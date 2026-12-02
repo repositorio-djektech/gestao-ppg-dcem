@@ -319,6 +319,16 @@ export function CrudPage<T extends { id: number | string }>({
     return () => clearTimeout(timer)
   }, [destaqueParam, loading, data, searchParams, setSearchParams])
 
+  // Busca geral do header (`?busca=nome`): preenche o filtro da lista e limpa o parâmetro da URL
+  useEffect(() => {
+    const busca = searchParams.get('busca')
+    if (busca === null) return
+    setSearchTerm(busca)
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete('busca')
+    setSearchParams(nextParams, { replace: true })
+  }, [searchParams, setSearchParams])
+
   // Rola a tabela para posicionar a linha no topo (abaixo do cabeçalho fixo)
   useEffect(() => {
     if (!destaqueId) return

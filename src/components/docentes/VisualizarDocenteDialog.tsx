@@ -1216,11 +1216,11 @@ export function VisualizarDocenteDialog({
         variant="ghost"
         size="icon"
         onClick={() => navegarParaItem(rota, id)}
-        className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 inline-flex items-center justify-center"
+        className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 inline-flex items-center justify-center"
         title="Visualizar registro na página de listagem"
         aria-label="Visualizar registro na listagem"
       >
-        <Eye className="h-4 w-4 text-primary" />
+        <Eye className="h-4 w-4 text-emerald-600" />
       </Button>
     </TableCell>
   )

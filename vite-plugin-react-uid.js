@@ -114,8 +114,9 @@ export default function oxcDeepUidPlugin() {
             prohibitions.push('editContent')
           }
 
+          // Em `<Comp<Tipo> ...>` os atributos entram depois dos argumentos de tipo, não antes
           s.appendLeft(
-            node.name.end,
+            node.typeArguments ? node.typeArguments.end : node.name.end,
             ` data-uid="${uniqueId}" data-prohibitions="[${prohibitions.join(',')}]"`,
           )
         }

@@ -326,7 +326,7 @@ export default function Egressos() {
         key: 'orientador' as any,
         label: 'Orientador',
         mobileSupport: true,
-        className: 'text-center',
+        className: 'text-left',
         headerClassName: 'text-left font-semibold text-slate-700',
         render: (e) => {
           const docenteVinculado =
@@ -336,7 +336,7 @@ export default function Egressos() {
 
           if (docenteVinculado) {
             return (
-              <div className="flex justify-center items-center gap-1.5 flex-wrap">
+              <div className="flex flex-col items-start gap-1">
                 <DocenteNome
                   nome={toTitleCase(docenteVinculado.nome)}
                   status={docenteVinculado.status}
@@ -344,7 +344,7 @@ export default function Egressos() {
                 />
                 <Badge
                   variant="outline"
-                  className="text-[10px] px-1 py-0 bg-emerald-50 text-emerald-700 border-emerald-300 font-normal"
+                  className="text-[10px] px-1 py-0 bg-emerald-50 text-emerald-700 border-emerald-300 font-normal whitespace-nowrap"
                 >
                   vinculado
                 </Badge>
@@ -599,11 +599,11 @@ export default function Egressos() {
                 variant="ghost"
                 size="icon"
                 onClick={() => handleVisualizarEgresso(item)}
-                className="h-8 w-8 text-amber-500 hover:text-amber-600 hover:bg-amber-50 shrink-0"
+                className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 shrink-0"
                 title="Visualizar Egresso"
                 aria-label="Visualizar Egresso"
               >
-                <Eye className="h-4 w-4 text-amber-500" />
+                <Eye className="h-4 w-4 text-emerald-600" />
               </Button>
               {canEditItem && (
                 <Button

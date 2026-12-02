@@ -123,13 +123,14 @@ export default function Disciplinas() {
     {
       key: 'creditos',
       label: 'Créditos',
+      className: 'text-center',
       render: (d) => (
         <Badge variant="secondary" className="bg-slate-100 text-slate-700 border-0">
           {d.creditos}
         </Badge>
       ),
     },
-    { key: 'ano_semestre', label: 'Ano/Semestre' },
+    { key: 'ano_semestre', label: 'Ano/Semestre', className: 'text-center' },
   ]
 
   const fields: FieldDef[] = [

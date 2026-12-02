@@ -1,6 +1,8 @@
 import { Button } from '@/components/ui/button'
-import { Search, PanelLeftClose, PanelLeftOpen, Calendar } from 'lucide-react'
-import { Input } from '@/components/ui/input'
+import { PanelLeftClose, PanelLeftOpen, Calendar } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { BuscaPessoas } from '@/components/BuscaPessoas'
+import { useAuth } from '@/hooks/use-auth'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { usePeriodo } from '@/hooks/use-periodo'
@@ -13,6 +15,9 @@ interface AppHeaderProps {
 
 export function AppHeader({ onToggleSidebar, sidebarOpen }: AppHeaderProps = {}) {
   const { periodo } = usePeriodo()
+  const { isSuporte, isCoordenador } = useAuth()
+  // Configurações (períodos) só abre para suporte e coordenação (D-32)
+  const podeAbrirConfiguracoes = Boolean(isSuporte || isCoordenador)
   return (
     <header className="flex h-16 shrink-0 items-center justify-between bg-white dark:bg-neutral-900 px-3 sm:px-4 md:px-6 z-10 border-b border-neutral-200 dark:border-neutral-800 shadow-sm">
       <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 mr-2">
@@ -38,27 +43,44 @@ export function AppHeader({ onToggleSidebar, sidebarOpen }: AppHeaderProps = {})
           </Button>
         )}
 
-        {/* Campo de pesquisa */}
-        <div className="flex items-center relative w-full max-w-[200px] sm:max-w-xs md:max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-          <Input
-            type="search"
-            placeholder="Pesquisar..."
-            className="w-full bg-slate-50 dark:bg-neutral-800 pl-9 rounded-full border-slate-200 dark:border-neutral-700 focus-visible:ring-primary/20 text-sm h-9"
-          />
-        </div>
+        {/* Busca geral de pessoas (docentes e discentes) */}
+        <BuscaPessoas />
       </div>
 
-      {/* Extremidade DIREITA do header: Badge do período de avaliação ativo (D-32), cantos totalmente arredondados, sem hover */}
+      {/* Extremidade DIREITA do header: período de avaliação ativo (D-32); abre as Configurações */}
       <div className="flex items-center shrink-0">
-        <Badge
-          variant="outline"
-          className="font-mono text-xs sm:text-sm px-2.5 sm:px-3 py-1 bg-primary/10 hover:bg-primary/10 text-primary border border-primary/25 rounded-full flex items-center gap-1.5 shadow-xs select-none font-medium cursor-default pointer-events-none transition-none"
-          title={`Período de avaliação CAPES: ${periodo.nome}`}
-        >
-          <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
-          <span>{rotuloPeriodo(periodo).replace('–', ' - ')}</span>
-        </Badge>
+        {(() => {
+          const badge = (
+            <Badge
+              variant="outline"
+              className={cn(
+                'font-mono text-xs sm:text-sm px-2.5 sm:px-3 py-1 bg-primary/10 text-primary border border-primary/25 rounded-full flex items-center gap-1.5 shadow-xs select-none font-medium',
+                podeAbrirConfiguracoes
+                  ? 'hover:bg-primary/20 cursor-pointer transition-colors'
+                  : 'hover:bg-primary/10 cursor-default pointer-events-none transition-none',
+              )}
+              title={
+                podeAbrirConfiguracoes
+                  ? `Período de avaliação CAPES: ${periodo.nome}. Clique para abrir as Configurações`
+                  : `Período de avaliação CAPES: ${periodo.nome}`
+              }
+            >
+              <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
+              <span>{rotuloPeriodo(periodo).replace('–', ' - ')}</span>
+            </Badge>
+          )
+          return podeAbrirConfiguracoes ? (
+            <Link
+              to="/configuracoes"
+              className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label="Abrir Configurações (período de avaliação)"
+            >
+              {badge}
+            </Link>
+          ) : (
+            badge
+          )
+        })()}
       </div>
     </header>
   )

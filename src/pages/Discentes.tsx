@@ -429,7 +429,7 @@ export default function Discentes() {
               {(d.tipo_curso || nomesProjetos.length > 0) && (
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 font-normal">
                   {d.tipo_curso && (
-                    <span className="font-medium text-primary bg-primary/10 px-1.5 py-0.2 rounded">
+                    <span className="font-medium text-primary bg-primary/10 px-1.5 py-0.2 rounded whitespace-nowrap">
                       {d.tipo_curso}
                     </span>
                   )}
@@ -480,7 +480,10 @@ export default function Discentes() {
           const efetivo = statusEfetivoDiscente(d)
           return (
             <div className="flex justify-start md:justify-center items-center">
-              <Badge variant="secondary" className={`border-0 ${statusColors[efetivo] ?? ''}`}>
+              <Badge
+                variant="secondary"
+                className={`border-0 whitespace-nowrap ${statusColors[efetivo] ?? ''}`}
+              >
                 {rotuloStatusDiscente(efetivo)}
               </Badge>
             </div>
@@ -491,7 +494,7 @@ export default function Discentes() {
         key: 'orientador' as any,
         label: 'Orientador',
         mobileSupport: true,
-        className: 'text-center',
+        className: 'text-left',
         headerClassName: 'text-left font-semibold text-slate-700',
         render: (d) => {
           const docenteVinculado =
@@ -501,7 +504,7 @@ export default function Discentes() {
 
           if (docenteVinculado) {
             return (
-              <div className="flex justify-center items-center gap-1.5 flex-wrap">
+              <div className="flex flex-col items-start gap-1">
                 <DocenteNome
                   nome={docenteVinculado.nome}
                   status={docenteVinculado.status}
@@ -509,7 +512,7 @@ export default function Discentes() {
                 />
                 <Badge
                   variant="outline"
-                  className="text-[10px] px-1 py-0 bg-emerald-50 text-emerald-700 border-emerald-300 font-normal"
+                  className="text-[10px] px-1 py-0 bg-emerald-50 text-emerald-700 border-emerald-300 font-normal whitespace-nowrap"
                 >
                   vinculado
                 </Badge>
@@ -835,11 +838,11 @@ export default function Discentes() {
               variant="ghost"
               size="icon"
               onClick={() => handleVisualizarDiscente(item)}
-              className="h-8 w-8 text-slate-600 hover:text-primary hover:bg-primary/10 shrink-0"
+              className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 shrink-0"
               title="Visualizar Discente"
               aria-label="Visualizar Discente"
             >
-              <Eye className="h-4 w-4" />
+              <Eye className="h-4 w-4 text-emerald-600" />
             </Button>
             <AcoesVinculoOrientacao
               role={role}
