@@ -386,11 +386,11 @@ export default function Orientacoes() {
               variant="ghost"
               size="icon"
               onClick={() => setDetalhe(item)}
-              className="h-8 w-8 text-amber-500 hover:text-amber-600 hover:bg-amber-50 shrink-0"
+              className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 shrink-0"
               title="Ver TCC e produção do discente"
               aria-label="Ver TCC e produção do discente"
             >
-              <Eye className="h-4 w-4" />
+              <Eye className="h-4 w-4 text-emerald-600" />
             </Button>
             {canEditItem && (
               <Button
