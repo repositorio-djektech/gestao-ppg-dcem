@@ -233,6 +233,7 @@ export default function Usuarios() {
 
       toast({
         title: 'Usuário criado com sucesso!',
+        variant: 'success',
         description: `A conta para ${novoUsuario.email} foi criada com papel ${ROLE_INFO[novoUsuario.role]?.label || novoUsuario.role}.`,
       })
 
@@ -270,6 +271,7 @@ export default function Usuarios() {
       await usuariosService.alterarPapel(usuarioParaTrocarPapel.user_id, papelEscolhido)
       toast({
         title: 'Papel atualizado com sucesso!',
+        variant: 'success',
         description: `O papel de ${usuarioParaTrocarPapel.name || usuarioParaTrocarPapel.email} agora é ${ROLE_INFO[papelEscolhido]?.label}.`,
       })
       setUsuarioParaTrocarPapel(null)
@@ -294,6 +296,7 @@ export default function Usuarios() {
       await usuariosService.excluirUsuario(usuarioParaExcluir.user_id)
       toast({
         title: 'Usuário excluído',
+        variant: 'success',
         description: `A conta de ${usuarioParaExcluir.name || usuarioParaExcluir.email} foi removida com sucesso.`,
       })
       setUsuarioParaExcluir(null)
@@ -330,6 +333,7 @@ export default function Usuarios() {
       await usuariosService.definirCargo(alvo.user_id, tornar ? 'coordenador_adjunto' : null)
       toast({
         title: tornar ? 'Coordenador adjunto definido' : 'Cargo de adjunto removido',
+        variant: 'success',
         description: `${alvo.name || alvo.email} ${tornar ? 'agora é coordenador adjunto.' : 'voltou a ser apenas coordenador.'}`,
       })
       await carregarDados()

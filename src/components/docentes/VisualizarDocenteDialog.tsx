@@ -1,3 +1,4 @@
+import { BadgeCategoriaDocente } from '@/components/docentes/BadgeCategoriaDocente'
 import { exibirLocalAno } from '@/lib/eventos/local-ano'
 import { exibirPeriodoMesAno } from '@/lib/datas/mes-ano'
 import { useEffect, useState, useMemo } from 'react'
@@ -556,17 +557,6 @@ export function VisualizarDocenteDialog({
     }
   }
 
-  const formatarRotuloCategoria = (cat: string | null | undefined): string => {
-    if (!cat) return 'Sem categoria'
-    const mapa: Record<string, string> = {
-      permanente: 'Permanente',
-      colaborador: 'Colaborador',
-      visitante: 'Visitante',
-      jdp: 'JDP',
-    }
-    return mapa[cat.toLowerCase()] || cat
-  }
-
   const renderAbaGeral = () => {
     const doc = dados.docente || docente
     if (!doc) return null
@@ -1097,22 +1087,7 @@ export function VisualizarDocenteDialog({
                   Categoria no PPG-DCEM:
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                  <Badge
-                    variant={doc.categoria ? 'secondary' : 'outline'}
-                    className={
-                      doc.categoria === 'permanente'
-                        ? 'bg-blue-100 text-blue-800 border-blue-200'
-                        : doc.categoria === 'colaborador'
-                          ? 'bg-amber-100 text-amber-800 border-amber-300'
-                          : doc.categoria === 'visitante'
-                            ? 'bg-purple-100 text-purple-800 border-purple-300'
-                            : doc.categoria === 'jdp'
-                              ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                              : 'text-slate-500'
-                    }
-                  >
-                    {formatarRotuloCategoria(doc.categoria)}
-                  </Badge>
+                  <BadgeCategoriaDocente categoria={doc.categoria} mostrarSemCategoria />
                   {doc.jdp && (
                     <Badge
                       variant="secondary"

@@ -1,3 +1,4 @@
+import { BadgeCategoriaDocente } from '@/components/docentes/BadgeCategoriaDocente'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useCrudData } from '@/hooks/use-crud-data'
@@ -807,38 +808,7 @@ export default function Docentes() {
                               d,
                             )}
                           />
-                          {d.categoria === 'permanente' && (
-                            <Badge
-                              variant="secondary"
-                              className="bg-blue-100 text-blue-800 border-blue-200 text-[10px] font-semibold w-fit"
-                            >
-                              Permanente
-                            </Badge>
-                          )}
-                          {d.categoria === 'colaborador' && (
-                            <Badge
-                              variant="outline"
-                              className="bg-amber-50 text-amber-800 border-amber-300 text-[10px] font-semibold w-fit"
-                            >
-                              Colaborador
-                            </Badge>
-                          )}
-                          {d.categoria === 'visitante' && (
-                            <Badge
-                              variant="outline"
-                              className="bg-purple-50 text-purple-800 border-purple-300 text-[10px] font-semibold w-fit"
-                            >
-                              Visitante
-                            </Badge>
-                          )}
-                          {d.categoria === 'jdp' && (
-                            <Badge
-                              variant="secondary"
-                              className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px] font-semibold w-fit"
-                            >
-                              JDP
-                            </Badge>
-                          )}
+                          <BadgeCategoriaDocente categoria={d.categoria} />
                           {/* Flag JDP com verificação de prazo e validade */}
                           {d.jdp &&
                             (() => {

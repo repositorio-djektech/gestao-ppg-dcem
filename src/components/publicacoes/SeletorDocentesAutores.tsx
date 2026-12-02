@@ -1,3 +1,4 @@
+import { BadgeCategoriaDocente } from '@/components/docentes/BadgeCategoriaDocente'
 import { useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -132,11 +133,7 @@ export function SeletorDocentesAutores({
                     status={d.status}
                     className="font-medium text-slate-800"
                   />
-                  {d.categoria && (
-                    <Badge variant="secondary" className="text-[10px] py-0 px-1.5 capitalize">
-                      {d.categoria}
-                    </Badge>
-                  )}
+                  <BadgeCategoriaDocente categoria={d.categoria} />
                   {d.status === false && (
                     <Badge
                       variant="outline"

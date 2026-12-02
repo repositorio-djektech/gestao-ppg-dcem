@@ -1,3 +1,4 @@
+import { BadgeCategoriaDocente } from '@/components/docentes/BadgeCategoriaDocente'
 import { exibirPeriodoMesAno } from '@/lib/datas/mes-ano'
 import { useState, useEffect, useMemo } from 'react'
 import {
@@ -262,11 +263,7 @@ export function VisualizarEgressoDialog({
                     status={docenteOrientador.status}
                     className="font-semibold text-sm"
                   />
-                  {docenteOrientador.categoria && (
-                    <Badge variant="secondary" className="text-[10px] py-0 px-1.5 capitalize">
-                      {docenteOrientador.categoria}
-                    </Badge>
-                  )}
+                  <BadgeCategoriaDocente categoria={docenteOrientador.categoria} />
                   {docenteOrientador.status === false && (
                     <Badge
                       variant="outline"

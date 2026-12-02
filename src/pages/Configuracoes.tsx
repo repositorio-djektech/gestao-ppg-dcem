@@ -181,7 +181,7 @@ export default function Configuracoes() {
       })
       return false
     }
-    toast({ title: sucesso })
+    toast({ title: sucesso, variant: 'success' })
     void registrarLog({
       acao: log.acao,
       entidade: log.entidade,

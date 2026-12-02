@@ -1,3 +1,4 @@
+import { BadgeCategoriaDocente } from '@/components/docentes/BadgeCategoriaDocente'
 import React, { useState, useMemo } from 'react'
 import {
   Dialog,
@@ -957,8 +958,7 @@ export function RevisaoImportacaoDialog({
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                   {TABELAS_ORDEM.map(({ id, rotulo, icone: Icone }) => {
                     const cont = (relatorioGravacao as any)[id] as
-                      | { inseridos: number; atualizados: number; ignorados: number }
-                      | undefined
+                      { inseridos: number; atualizados: number; ignorados: number } | undefined
                     const marcada = tabelasSelecionadas[id]
 
                     return (
@@ -1683,7 +1683,9 @@ function renderLinhasTabela(tabelaId: TabelaAlvoId, itens: any[], opcoes: Opcoes
             <TableCell className="font-mono text-xs text-slate-600">
               {textoSeguro(item.ano)}
             </TableCell>
-            <TableCell className="text-xs text-slate-600">{textoSeguro(item.categoria)}</TableCell>
+            <TableCell className="text-xs text-slate-600">
+              <BadgeCategoriaDocente categoria={item.categoria} mostrarSemCategoria />
+            </TableCell>
             <TableCell className="text-xs text-slate-600">
               {textoSeguro(item.instituicao_deposito)}
             </TableCell>

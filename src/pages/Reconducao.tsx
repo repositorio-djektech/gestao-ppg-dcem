@@ -1,3 +1,4 @@
+import { BadgeCategoriaDocente } from '@/components/docentes/BadgeCategoriaDocente'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { exibirMesAno } from '@/lib/datas/mes-ano'
 import { TablePaginationFooter } from '@/components/crud/TablePaginationFooter'
@@ -300,33 +301,9 @@ export default function Reconducao({ carregarDadosFn }: ReconducaoProps = {}) {
     }
   }
 
-  const renderBadgeCategoria = (categoria: AvaliacaoDocenteReconducao['categoria']) => {
-    if (categoria === 'permanente') {
-      return (
-        <Badge
-          variant="secondary"
-          className="bg-blue-100 text-blue-800 border-blue-200 text-[10px] font-semibold"
-        >
-          Permanente
-        </Badge>
-      )
-    }
-    if (categoria === 'colaborador') {
-      return (
-        <Badge
-          variant="outline"
-          className="bg-amber-50 text-amber-800 border-amber-300 text-[10px] font-semibold"
-        >
-          Colaborador
-        </Badge>
-      )
-    }
-    return (
-      <Badge variant="outline" className="bg-slate-100 text-slate-600 border-slate-200 text-[10px]">
-        Sem Categoria
-      </Badge>
-    )
-  }
+  const renderBadgeCategoria = (categoria: AvaliacaoDocenteReconducao['categoria']) => (
+    <BadgeCategoriaDocente categoria={categoria} mostrarSemCategoria />
+  )
 
   const renderStatusCriterioIcon = (atendido: boolean) => {
     return atendido ? (

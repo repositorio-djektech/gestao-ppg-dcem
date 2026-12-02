@@ -10,7 +10,10 @@ import type { Docente } from '@/types/database'
 // verdade e lê o HTML do document.body.
 // Ao abrir, o diálogo já dispara a busca no OpenAlex: o fetch fica pendente para não ir à rede
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise(() => {})),
+  )
 })
 
 afterEach(() => {

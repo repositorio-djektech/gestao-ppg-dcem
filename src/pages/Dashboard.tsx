@@ -330,6 +330,7 @@ export default function Dashboard({ obterLacunasFn = obterRelatorioLacunas }: Da
 
           toast({
             title: 'Gravação concluída com sucesso!',
+            variant: 'success',
             description: `Docentes: ${relatorio.docentes.inseridos} inseridos, ${relatorio.docentes.atualizados} atualizados. Publicações: ${relatorio.publicacoes.inseridos} inseridas, ${relatorio.publicacoes.atualizados} atualizadas. (Total: ${totalInseridos + totalAtualizados} registros afetados)`,
           })
         }}

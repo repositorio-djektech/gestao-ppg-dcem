@@ -16,7 +16,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
         classNames: {
           toast:
             'group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg',
-          description: 'group-[.toast]:text-muted-foreground',
+          // Sucesso em tons de verde e erro em tons de vermelho, como os badges do sistema
+          success: '!bg-emerald-50 !text-emerald-700 !border-emerald-200',
+          error: '!bg-red-50 !text-red-700 !border-red-200',
+          description:
+            'group-[.toast]:text-muted-foreground group-data-[type=success]:!text-emerald-700/80 group-data-[type=error]:!text-red-700/80',
           actionButton: 'group-[.toast]:bg-primary group-[.toast]:text-primary-foreground',
           cancelButton: 'group-[.toast]:bg-muted group-[.toast]:text-muted-foreground',
         },

@@ -1,3 +1,4 @@
+import { BadgeCategoriaDocente } from '@/components/docentes/BadgeCategoriaDocente'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FileSpreadsheet, RefreshCw, TrendingUp } from 'lucide-react'
@@ -216,8 +217,15 @@ export default function DesempenhoDocentes() {
             ) : (
               linhas.map((l) => (
                 <TableRow key={l.docenteId}>
-                  <TableCell className="font-medium text-slate-900">{l.nome}</TableCell>
-                  <TableCell>{l.categoria}</TableCell>
+                  <TableCell className="font-medium text-slate-900 min-w-[12rem] max-w-[16rem]">
+                    {/* Nome do docente em no máximo 2 linhas */}
+                    <div className="line-clamp-2" title={l.nome}>
+                      {l.nome}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <BadgeCategoriaDocente categoria={l.categoria} mostrarSemCategoria />
+                  </TableCell>
                   <TableCell className="text-center">
                     {l.mestrados} / {l.doutorados}
                   </TableCell>
