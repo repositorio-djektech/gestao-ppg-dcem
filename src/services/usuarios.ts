@@ -32,11 +32,6 @@ export function traduzirErroAlterarPapel(erro: any): string {
   if (msg.includes('Suporte só pode promover')) {
     return 'Permissão negada para alterar o papel selecionado.'
   }
-  if (
-    msg.includes('Coordenador só possui permissão para transformar usuários docente em auxiliar')
-  ) {
-    return 'Como Coordenador, você só tem permissão para alterar usuários com papel Docente para Auxiliar.'
-  }
   if (msg.includes('Permissão negada')) {
     return 'Permissão negada: seu papel atual não possui autorização para alterar papéis de usuários.'
   }

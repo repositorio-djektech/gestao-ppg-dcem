@@ -83,7 +83,7 @@ const ROLE_INFO: Record<
     bg: 'bg-purple-50 text-purple-700 border-purple-200',
     text: 'text-purple-700',
     border: 'border-purple-200',
-    desc: 'Gestão completa acadêmica, relatórios CAPES e promoção de docentes a auxiliares',
+    desc: 'Gestão completa acadêmica, relatórios CAPES e troca de papel de qualquer usuário',
   },
   auxiliar: {
     label: ROTULOS_PAPEL.auxiliar,
@@ -315,12 +315,9 @@ export default function Usuarios() {
   // Permissões contextuais para troca de papel
   const podeMudarPapelPara = (alvo: UsuarioComDetalhes, novoP: Role): boolean => {
     if (currentUser?.id === alvo.user_id) return false // Ninguém altera o próprio papel
-    if (isSuporte) return true // Suporte tem permissão plena para os 5 papéis
-    if (isCoordenador) {
-      // Coordenador só pode transformar docente em auxiliar
-      return alvo.role === 'docente' && novoP === 'auxiliar'
-    }
-    return false
+    // Suporte e coordenação trocam qualquer papel por qualquer um dos 5 papéis (D-45)
+    void novoP
+    return isSuporte || isCoordenador
   }
 
   // Cargo de coordenador adjunto (H-32): quem coordena marca o adjunto entre os coordenadores
@@ -348,9 +345,7 @@ export default function Usuarios() {
 
   const podeGerenciarPapelDoUsuario = (alvo: UsuarioComDetalhes): boolean => {
     if (currentUser?.id === alvo.user_id) return false
-    if (isSuporte) return true
-    if (isCoordenador) return alvo.role === 'docente'
-    return false
+    return isSuporte || isCoordenador
   }
 
   // Formatar data em PT-BR
@@ -827,13 +822,6 @@ export default function Usuarios() {
               </Select>
               <p className="text-[11px] text-slate-500">{ROLE_INFO[papelEscolhido]?.desc}</p>
             </div>
-
-            {isCoordenador && (
-              <p className="text-xs text-amber-700 bg-amber-50 p-2.5 rounded border border-amber-200">
-                Aviso: Como Coordenador, a cadeia de promoção do sistema permite apenas transformar
-                usuários de <strong>Docente</strong> para <strong>Auxiliar</strong>.
-              </p>
-            )}
           </div>
 
           <DialogFooter className="gap-2 flex-col-reverse sm:flex-row">

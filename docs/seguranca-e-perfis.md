@@ -127,7 +127,7 @@ CREATE POLICY docentes_delete_staff ON public.docentes
 - `get_user_role()`: Recupera o papel do usuário autenticado a partir de `public.profiles`.
 - `is_admin_staff()`: Retorna `true` se o usuário for `suporte`, `coordenador` ou `auxiliar`.
 - `get_user_docente_id()`: Retorna o ID numérico do docente vinculado ao `auth.uid()` corrente.
-- `alterar_papel(user_uuid, novo_papel)`: Função `SECURITY DEFINER` executada exclusivamente por usuários `suporte` ou `coordenador` para alterar o papel de contas de terceiros com validação de enum.
+- `alterar_papel(user_uuid, novo_papel)`: Função `SECURITY DEFINER` executada exclusivamente por usuários `suporte` ou `coordenador` para alterar o papel de contas de terceiros com validação de enum. Suporte e coordenador atribuem qualquer um dos 5 papéis a qualquer usuário, menos a si mesmos (D-45).
 
 ---
 
