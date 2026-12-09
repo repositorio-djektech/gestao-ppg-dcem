@@ -706,3 +706,130 @@ describe('Título da orientação e IC múltipla (D-44, relato do docente)', () 
     })
   })
 })
+
+describe('Reimportar mestrado/doutorado já cadastrado não duplica (D-46)', () => {
+  const ALUNO = {
+    id: 1,
+    nome: 'Aluno Ficticio Um',
+    docente_orientador_id: 10,
+    tipo_curso: 'Mestrado',
+  }
+  const cadastrada = (extra: Record<string, unknown> = {}) => ({
+    id: 7,
+    docente_id: 10,
+    discente_id: 1,
+    tipo: 'Mestrado',
+    inicio: '2024-02',
+    fim: '2026-02',
+    status: 'concluido',
+    titulo_trabalho: 'Titulo Ficticio Alfa',
+    flag_orientador_principal: true,
+    cancelado: false,
+    ...extra,
+  })
+  // O Lattes traz a concluída sem início: o import usa o ano da conclusão
+  const doLattes = (extra: Partial<OrientacaoParaGravar> = {}) =>
+    ori({
+      status: 'concluido',
+      inicio: '2026-02',
+      fim: '2026-02',
+      data_defesa: '2026-12-31',
+      titulo_trabalho: 'Titulo Ficticio Alfa',
+      ...extra,
+    })
+
+  it('concluída com início real cadastrado: atualiza a mesma orientação e preserva o início', async () => {
+    const { client, tabelas } = criarClienteFake({
+      docentes: [DOCENTE],
+      discentes: [ALUNO],
+      orientacoes: [cadastrada()],
+    })
+    await gravarOrientacoes([doLattes()], client)
+    await gravarOrientacoes([doLattes()], client) // e de novo: idempotente
+    expect(tabelas.orientacoes).toHaveLength(1)
+    expect(tabelas.orientacoes[0]).toMatchObject({ id: 7, inicio: '2024-02', fim: '2026-02' })
+  })
+
+  it('título com redação diferente entre versões do currículo ainda é a mesma orientação', async () => {
+    const { client, tabelas } = criarClienteFake({
+      docentes: [DOCENTE],
+      discentes: [ALUNO],
+      orientacoes: [cadastrada()],
+    })
+    await gravarOrientacoes(
+      [doLattes({ titulo_trabalho: 'Titulo Ficticio Alfa Revisado' })],
+      client,
+    )
+    expect(tabelas.orientacoes).toHaveLength(1)
+  })
+
+  it('em andamento com ano de início diferente do Lattes (início alinhado ao ingresso) não duplica', async () => {
+    const { client, tabelas } = criarClienteFake({
+      docentes: [DOCENTE],
+      discentes: [ALUNO],
+      orientacoes: [
+        cadastrada({
+          inicio: '2023-12',
+          fim: '2025-11',
+          status: 'em_andamento',
+          titulo_trabalho: '',
+        }),
+      ],
+    })
+    await gravarOrientacoes([ori({ inicio: '2024-03', fim: '', status: 'em_andamento' })], client)
+    expect(tabelas.orientacoes).toHaveLength(1)
+    expect(tabelas.orientacoes[0]).toMatchObject({ id: 7, inicio: '2023-12' })
+  })
+
+  it('já duplicada no banco: usa a original (menor id), sem criar uma terceira', async () => {
+    const { client, tabelas } = criarClienteFake({
+      docentes: [DOCENTE],
+      discentes: [ALUNO],
+      orientacoes: [
+        cadastrada({ id: 9, inicio: '2025-01', fim: '2026-02' }),
+        cadastrada({ id: 7 }),
+      ],
+    })
+    // início do Lattes que não casa com nenhuma das duas pela chave do ano
+    await gravarOrientacoes([doLattes({ inicio: '2030-02', fim: '2026-02' })], client)
+    expect(tabelas.orientacoes).toHaveLength(2)
+  })
+
+  it('várias do mesmo par e nenhuma com o título: cria, em vez de juntar orientações diferentes', async () => {
+    const { client, tabelas } = criarClienteFake({
+      docentes: [DOCENTE],
+      discentes: [ALUNO],
+      orientacoes: [
+        cadastrada({ id: 7, titulo_trabalho: 'Titulo Ficticio Beta' }),
+        cadastrada({
+          id: 8,
+          inicio: '2020-02',
+          fim: '2022-02',
+          titulo_trabalho: 'Titulo Ficticio Gama',
+        }),
+      ],
+    })
+    await gravarOrientacoes([doLattes({ titulo_trabalho: 'Titulo Ficticio Delta' })], client)
+    expect(tabelas.orientacoes).toHaveLength(3)
+  })
+
+  it('orientação cancelada não é reaproveitada', async () => {
+    const { client, tabelas } = criarClienteFake({
+      docentes: [DOCENTE],
+      discentes: [ALUNO],
+      orientacoes: [cadastrada({ cancelado: true, status: 'cancelado' })],
+    })
+    await gravarOrientacoes([doLattes()], client)
+    expect(tabelas.orientacoes).toHaveLength(2)
+  })
+
+  it('orientador diferente não casa (outro par docente + discente)', async () => {
+    const { client, tabelas } = criarClienteFake({
+      docentes: [DOCENTE, { id: 11, nome: 'Docente Beta Teste', id_lattes: null }],
+      discentes: [ALUNO],
+      orientacoes: [cadastrada({ docente_id: 11 })],
+    })
+    await gravarOrientacoes([doLattes()], client)
+    expect(tabelas.orientacoes).toHaveLength(2)
+  })
+})

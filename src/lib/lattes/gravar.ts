@@ -22,6 +22,36 @@ function tituloDeObservacoes(observacoes: string | null | undefined): string {
   )
   return m?.[1]?.trim() || ''
 }
+
+/**
+ * Entre as orientações já cadastradas do mesmo docente + discente + tipo, a que o Lattes está trazendo.
+ * 1) mesmo título (as repetidas já gravadas: a de menor id, a original); 2) sem título igual, a única
+ * candidata (o título muda de redação entre versões do currículo); 3) várias e nenhuma com o título:
+ * a única em andamento, se houver; senão nenhuma (cria, em vez de juntar orientações diferentes).
+ */
+function escolherOrientacaoDoPar<
+  T extends {
+    id: number
+    status?: string | null
+    titulo_trabalho?: string | null
+    observacoes?: string | null
+  },
+>(candidatas: T[], tituloImportado: string): T | undefined {
+  if (candidatas.length === 0) return undefined
+  const tituloNorm = normalizarTitulo(tituloImportado)
+  if (tituloNorm) {
+    const mesmoTitulo = candidatas
+      .filter(
+        (c) =>
+          normalizarTitulo(c.titulo_trabalho || tituloDeObservacoes(c.observacoes)) === tituloNorm,
+      )
+      .sort((a, b) => a.id - b.id)
+    if (mesmoTitulo.length > 0) return mesmoTitulo[0]
+  }
+  if (candidatas.length === 1) return candidatas[0]
+  const emAndamento = candidatas.filter((c) => ['em_andamento', 'ativo'].includes(c.status || ''))
+  return emAndamento.length === 1 ? emAndamento[0] : undefined
+}
 import type {
   LattesDocente,
   LattesPublicacao,
@@ -1397,8 +1427,9 @@ export async function gravarOrientacoes(
   }
   const listaExistentesOri: OriExistente[] = existentesOri || []
   const mapaOriExistentes = new Map<string, OriExistente>()
-  // Orientações em andamento por docente+discente+tipo, para casar a concluída que chega sem início
-  const emAndamentoPorPar = new Map<string, OriExistente[]>()
+  // Orientações não canceladas por docente+discente+tipo (em andamento ou concluídas): quando a chave
+  // pelo ano do início não casa, o par (e o título) identifica a mesma orientação (D-46)
+  const orientacoesPorPar = new Map<string, OriExistente[]>()
   const chaveOrientacao = (
     docenteId: number | null | undefined,
     discenteId: number | null | undefined,
@@ -1415,9 +1446,9 @@ export async function gravarOrientacoes(
   for (const o of listaExistentesOri) {
     const titulo = o.titulo_trabalho || tituloDeObservacoes(o.observacoes)
     mapaOriExistentes.set(chaveOrientacao(o.docente_id, o.discente_id, o.tipo, o.inicio, titulo), o)
-    if (!o.cancelado && ['em_andamento', 'ativo'].includes(o.status || '')) {
+    if (!o.cancelado && o.status !== 'cancelado') {
       const par = `${o.docente_id || 0}_${o.discente_id || 0}_${normalizarTitulo(o.tipo || '')}`
-      emAndamentoPorPar.set(par, [...(emAndamentoPorPar.get(par) || []), o])
+      orientacoesPorPar.set(par, [...(orientacoesPorPar.get(par) || []), o])
     }
   }
   // Fichas de discente sem curso que já têm iniciação gravada (ficha antiga de IC, D-44)
@@ -1523,12 +1554,13 @@ export async function gravarOrientacoes(
       tituloImportado,
     )
     let existente = mapaOriExistentes.get(chaveDedupe)
-    // Concluída de mestrado/doutorado: o Lattes não traz o início, então a chave por ano não casa
-    // com a orientação em andamento já cadastrada. Se há uma só, é a mesma: conclui em vez de duplicar.
-    if (!existente && concluida && !iniciacao) {
+    // Mestrado/doutorado: a chave por ano do início falha quando o Lattes não traz o início (a concluída
+    // chega com o ano da conclusão) ou quando o cadastro tem outro ano (início real; D-46 alinha o início
+    // ao ingresso do discente). Então a orientação é a do mesmo docente + discente + tipo, concluída ou
+    // não, e o título desempata: atualiza em vez de duplicar.
+    if (!existente && !iniciacao) {
       const par = `${docenteId || 0}_${discenteId || 0}_${normalizarTitulo(tipoFinal)}`
-      const candidatas = emAndamentoPorPar.get(par) || []
-      if (candidatas.length === 1) existente = candidatas[0]
+      existente = escolherOrientacaoDoPar(orientacoesPorPar.get(par) || [], tituloImportado)
     }
 
     const payload: Record<string, unknown> = {
@@ -1604,7 +1636,17 @@ export async function gravarOrientacoes(
         contagem.inseridos++
         gravada = true
         if (insData) {
-          mapaOriExistentes.set(chaveDedupe, insData as OriExistente)
+          const inserida = {
+            ...(insData as OriExistente),
+            titulo_trabalho: tituloImportado,
+            status: String(payload.status ?? ''),
+            cancelado: false,
+          } as OriExistente
+          mapaOriExistentes.set(chaveDedupe, inserida)
+          if (!iniciacao) {
+            const par = `${docenteId || 0}_${discenteId || 0}_${normalizarTitulo(tipoFinal)}`
+            orientacoesPorPar.set(par, [...(orientacoesPorPar.get(par) || []), inserida])
+          }
         }
       }
     }
