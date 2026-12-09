@@ -92,8 +92,8 @@ Registra os discentes de mestrado e doutorado do programa.
 - `id`: `bigint PRIMARY KEY`
 - `nome`: `text NOT NULL`
 - `cpf`: `text DEFAULT ''`
-- `data_ingresso`: `text DEFAULT ''` — mês e ano de ingresso, gravado `AAAA-MM` (D-29)
-- `ano_conclusao`: `text DEFAULT ''` — **conclusão em mês e ano (fonte única, D-29)**, gravada `AAAA-MM`
+- `data_ingresso`: `text DEFAULT ''` — mês e ano de ingresso, gravado `AAAA-MM` (D-29). **Fonte do início da orientação de mestrado/doutorado (D-46):** alterar propaga para `orientacoes.inicio`
+- `ano_conclusao`: `text DEFAULT ''` — **conclusão em mês e ano (fonte única, D-29)**, gravada `AAAA-MM`. **Também fonte do término da orientação (D-46):** alterar propaga para `orientacoes.fim`
 - `data_conclusao`: `date` (opcional) — **sem uso desde a D-28** (zerada ao salvar; lida só como legado). Migração `20261105120000`, aplicada em 04/11
 - `status`: `text DEFAULT 'em_andamento'` — `'em_andamento'`, `'titulado'`, `'desligado'` (D-26, ajustada pela D-28). Em andamento/titulado vêm da conclusão em **mês e ano** (sem conclusão ou mês futuro = em andamento; a partir do mês = titulado); desligado é manual. Valores antigos `ativo` e `concluido` são mapeados pela migração.
 - `tipo_curso`: `text DEFAULT ''` — `'Mestrado'` ou `'Doutorado'`
@@ -197,6 +197,7 @@ Orientações de mestrado, doutorado, pós-doutorado, IC e TCC.
 - `observacoes`: `text DEFAULT ''`
 - `created_at`: `timestamp with time zone DEFAULT now()`
 - **Nota arquitetural:** Possui função trigger `trg_orientacoes_derivar_status()` para manter sincronizado o status efetivo da orientação.
+- **Datas vêm do discente (D-46, migração `20261202120000`):** o gatilho `trg_discentes_cascata_datas_orientacao` (em `discentes`, `AFTER UPDATE OF data_ingresso, ano_conclusao`, só quando o valor muda) chama `propagar_datas_discente_orientacao(discente_id, limpar_fim)` (SECURITY DEFINER, uso interno): `data_ingresso` → `inicio` e `ano_conclusao` → `fim` da orientação **principal, não cancelada, de Mestrado/Doutorado do mesmo curso** do discente. Coorientações, canceladas (orientador anterior, D-23), Graduação/IC/IT/IE e Pós-Doutorado não mudam. Ingresso vazio ou inválido não apaga o início; conclusão vazia limpa o término (valor inválido não propaga). O status (`trg_orientacoes_derivar_status`) e o egresso (D-35) seguem pelos gatilhos de `orientacoes`. Atualização das orientações já gravadas: `supabase/scripts/20261209_h35_datas_orientacoes_de_discentes.sql` (prévia com ROLLBACK; aplicar só após conferência). A regra de lacuna `orientacao_datas_divergentes_do_discente` aponta as divergências que escaparem (edição direta em Orientações).
 
 #### `disciplinas`
 

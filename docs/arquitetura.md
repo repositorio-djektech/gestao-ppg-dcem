@@ -93,7 +93,7 @@ src/
 │   ├── disciplinas/            # Helpers da N:N disciplinas_docentes (idsDocentesDaDisciplina, anexarDocentesNasDisciplinas)
 │   ├── docentes/               # Geração de dossiê completo de impressão do docente via iframe
 │   ├── lacunas/                # Motor de 37 regras de lacunas em 10 tabelas
-│   │   ├── regras.ts           # Definição funcional das 37 regras de auditoria
+│   │   ├── regras.ts           # Definição funcional das 38 regras de auditoria
 │   │   ├── imprimirLacunasIframe.ts # Relatório impresso de pendências
 │   │   └── types.ts            # Tipagens de severidade, grupos e relatórios
 │   ├── lattes/                 # Pipeline completo de leitura e parse de currículos Lattes

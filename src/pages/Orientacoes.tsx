@@ -256,7 +256,8 @@ export default function Orientacoes() {
       type: 'month',
       required: true,
       placeholder: 'Selecione mês e ano de início...',
-      helperText: 'Vem do mês e ano de ingresso do discente escolhido; pode ser alterado',
+      helperText:
+        'Vem do ingresso do discente escolhido. No mestrado e no doutorado, mudar o ingresso na aba Discentes atualiza este campo (D-46)',
       onValueChangeWithFormData: (valor, formAtual) =>
         aplicarSugestaoTermino(formAtual, { ...formAtual, inicio: valor }),
     },
@@ -266,7 +267,7 @@ export default function Orientacoes() {
       type: 'month',
       placeholder: 'Selecione mês e ano de término...',
       helperText:
-        'Mestrado: 24 meses; doutorado: 48 (sugerido a partir do início). A orientação conclui no mês do término: para prorrogar, altere antes da data. Em branco = em andamento',
+        'Mestrado: 24 meses; doutorado: 48 (sugerido a partir do início). A orientação conclui no mês do término: para prorrogar, altere antes da data. Em branco = em andamento. No mestrado e no doutorado, a conclusão cadastrada na aba Discentes atualiza este campo (D-46)',
     },
     {
       key: 'titulo_trabalho',

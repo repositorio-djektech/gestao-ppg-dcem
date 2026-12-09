@@ -179,8 +179,8 @@ describe('Regras de Lacunas - Etapa 1', () => {
   })
 
   describe('Regras das 8 tabelas restantes (Etapa 5) e R4', () => {
-    it('totaliza 37 regras no sistema (9 doc + 6 disc + 4 pub + 6 ori + 3 proj + 2 ev + 2 mob + 2 pat + 2 prem + 1 pt)', () => {
-      expect(TODAS_AS_REGRAS).toHaveLength(37)
+    it('totaliza 38 regras no sistema (9 doc + 6 disc + 4 pub + 7 ori + 3 proj + 2 ev + 2 mob + 2 pat + 2 prem + 1 pt)', () => {
+      expect(TODAS_AS_REGRAS).toHaveLength(38)
     })
 
     it('identifica docente JDP com prazo expirado', () => {
@@ -398,6 +398,114 @@ describe('Regras de Lacunas - Etapa 1', () => {
         expect(r.avaliar({ ...base, inicio: '2025-02', fim: '' }).temLacuna).toBe(false)
       })
 
+      describe('datas diferentes do cadastro do discente (D-46)', () => {
+        const r = regra('orientacao_datas_divergentes_do_discente')
+        const comDiscente = {
+          ...base,
+          inicio: '2025-03',
+          fim: '2027-03',
+          flag_orientador_principal: true,
+          discente_tipo_curso: 'Mestrado',
+          discente_data_ingresso: '2025-03',
+          discente_ano_conclusao: '2027-03',
+        }
+
+        it('iguais ao discente: sem lacuna', () => {
+          expect(r.avaliar(comDiscente as unknown as Orientacao).temLacuna).toBe(false)
+        })
+
+        it('início ou término diferentes do discente: aponta e diz qual', () => {
+          const ini = r.avaliar({
+            ...comDiscente,
+            inicio: '2025-08',
+          } as unknown as Orientacao)
+          expect(ini.temLacuna).toBe(true)
+          expect(ini.motivo).toContain('início')
+          expect(ini.motivo).not.toContain('término')
+          const fim = r.avaliar({
+            ...comDiscente,
+            fim: '',
+          } as unknown as Orientacao)
+          expect(fim.temLacuna).toBe(true)
+          expect(fim.motivo).toContain('término')
+        })
+
+        it('discente sem a data: não há o que comparar', () => {
+          const semDatas = {
+            ...comDiscente,
+            discente_data_ingresso: '',
+            discente_ano_conclusao: '',
+          }
+          expect(r.avaliar(semDatas as unknown as Orientacao).temLacuna).toBe(false)
+        })
+
+        it('fora do alcance da cascata: coorientação, cancelada, outro curso e sem discente', () => {
+          const diverge = { ...comDiscente, inicio: '2024-01' }
+          // coorientação: não é principal e o orientador do discente é outro docente
+          expect(
+            r.avaliar({
+              ...diverge,
+              flag_orientador_principal: false,
+              discente_docente_orientador_id: 99,
+            } as unknown as Orientacao).temLacuna,
+          ).toBe(false)
+          // principal pelo orientador do discente (sem o flag): aplica
+          expect(
+            r.avaliar({
+              ...diverge,
+              flag_orientador_principal: false,
+              discente_docente_orientador_id: 1,
+            } as unknown as Orientacao).temLacuna,
+          ).toBe(true)
+          expect(
+            r.avaliar({ ...diverge, cancelado: true } as unknown as Orientacao).temLacuna,
+          ).toBe(false)
+          expect(
+            r.avaliar({
+              ...diverge,
+              discente_tipo_curso: 'Doutorado',
+            } as unknown as Orientacao).temLacuna,
+          ).toBe(false)
+          expect(
+            r.avaliar({
+              ...diverge,
+              tipo: 'Iniciação Científica',
+              discente_tipo_curso: 'Graduação',
+            } as unknown as Orientacao).temLacuna,
+          ).toBe(false)
+          // sem dados do discente (não enriquecida)
+          expect(r.avaliar({ ...base, inicio: '2024-01' } as unknown as Orientacao).temLacuna).toBe(
+            false,
+          )
+        })
+
+        it('consolidarRelatorioLacunas enriquece a orientação com os dados do discente', () => {
+          const relatorio = consolidarRelatorioLacunas({
+            discentes: [
+              {
+                id: 1,
+                nome: 'Aluno Fictício',
+                tipo_curso: 'Mestrado',
+                data_ingresso: '2025-03',
+                ano_conclusao: '2027-03',
+                docente_orientador_id: 1,
+              } as any,
+            ],
+            orientacoes: [
+              {
+                ...base,
+                inicio: '2024-01',
+                fim: '2027-03',
+              } as unknown as Orientacao,
+            ],
+          })
+          const lac = relatorio.lacunas.find(
+            (l) => l.regra_id === 'orientacao_datas_divergentes_do_discente',
+          )
+          expect(lac?.registros).toHaveLength(1)
+        })
+      })
+
       it('término nos próximos 3 meses avisa para prorrogar; mês atual, passado e distante não', () => {
         vi.useFakeTimers()
         vi.setSystemTime(hoje)
@@ -596,8 +704,8 @@ describe('Regras de Lacunas - Etapa 1', () => {
       })
 
       expect(relatorio.gerado_em).toBe('2026-10-10T12:00:00.000Z')
-      expect(relatorio.resumo).toHaveLength(37) // Todas as 37 regras consolidadas
-      expect(relatorio.lacunas).toHaveLength(37)
+      expect(relatorio.resumo).toHaveLength(38) // Todas as 38 regras consolidadas
+      expect(relatorio.lacunas).toHaveLength(38)
 
       // Verificar que Ledjane NÃO aparece na lacuna de Scopus, mas Euler aparece
       const lacunaScopus = relatorio.lacunas.find((l) => l.regra_id === 'docente_sem_scopus_id')!

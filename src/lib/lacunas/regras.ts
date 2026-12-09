@@ -413,6 +413,24 @@ export const REGRAS_PUBLICACOES: RegraLacuna<Publicacao>[] = [
 ]
 
 // 2. ORIENTAÇÕES
+/**
+ * Orientação enriquecida com os dados do discente (D-46). `consolidarRelatorioLacunas` preenche estes
+ * campos; sem eles (discente não vinculado) a regra de divergência não se aplica.
+ */
+export type OrientacaoComDiscente = Orientacao & {
+  discente_tipo_curso?: string | null
+  discente_data_ingresso?: string | null
+  discente_ano_conclusao?: string | null
+  discente_docente_orientador_id?: number | null
+}
+
+function mesAnoDifere(a: unknown, b: unknown): boolean {
+  const pa = parseMesAno(a)
+  const pb = parseMesAno(b)
+  if (!pa) return false // o discente não tem a data: nada a comparar
+  return !pb || pa.ano !== pb.ano || pa.mes !== pb.mes
+}
+
 export const REGRAS_ORIENTACOES: RegraLacuna<Orientacao>[] = [
   {
     id: 'orientacao_sem_docente',
@@ -501,6 +519,51 @@ export const REGRAS_ORIENTACOES: RegraLacuna<Orientacao>[] = [
         temLacuna: tem,
         motivo: tem
           ? `Início e término em ${exibirMesAno(ori.inicio)}: provavelmente valor provisório do Lattes; informar as datas reais`
+          : undefined,
+      }
+    },
+  },
+  {
+    id: 'orientacao_datas_divergentes_do_discente',
+    tabela: 'orientacoes',
+    campos: ['inicio', 'fim'],
+    descricao: 'Orientação de mestrado/doutorado com datas diferentes do cadastro do discente',
+    severidade: 'atencao',
+    grupo: 'Acadêmico',
+    avaliar: (ori) => {
+      const o = ori as OrientacaoComDiscente
+      const curso = normalizarCurso(o.tipo)
+      const principal =
+        o.flag_orientador_principal === true ||
+        (o.discente_docente_orientador_id != null &&
+          o.docente_id === o.discente_docente_orientador_id)
+      if (
+        curso === null ||
+        curso !== normalizarCurso(o.discente_tipo_curso) ||
+        o.cancelado ||
+        o.status === 'cancelado' ||
+        !principal
+      ) {
+        return { temLacuna: false }
+      }
+      const iniDifere = mesAnoDifere(o.discente_data_ingresso, o.inicio)
+      const fimDifere = mesAnoDifere(o.discente_ano_conclusao, o.fim)
+      const tem = iniDifere || fimDifere
+      const partes: string[] = []
+      if (iniDifere) {
+        partes.push(
+          `início ${exibirMesAno(o.inicio) || 'em branco'} (discente: ${exibirMesAno(o.discente_data_ingresso)})`,
+        )
+      }
+      if (fimDifere) {
+        partes.push(
+          `término ${exibirMesAno(o.fim) || 'em branco'} (discente: ${exibirMesAno(o.discente_ano_conclusao)})`,
+        )
+      }
+      return {
+        temLacuna: tem,
+        motivo: tem
+          ? `Datas diferentes do cadastro do discente: ${partes.join('; ')}. Ajuste em Discentes (a orientação acompanha)`
           : undefined,
       }
     },
@@ -923,7 +986,19 @@ export function consolidarRelatorioLacunas(
   const resDocentes = avaliarColecao(docentesAvaliados, REGRAS_DOCENTES)
   const resDiscentes = avaliarColecao(discentesAvaliados, REGRAS_DISCENTES)
   const resPublicacoes = avaliarColecao(publicacoesAvaliadas, REGRAS_PUBLICACOES)
-  const resOrientacoes = avaliarColecao(orientacoes, REGRAS_ORIENTACOES)
+  const mapaDiscentes = new Map<number, any>(discentes.map((d: any) => [d.id, d]))
+  const orientacoesAvaliadas = orientacoes.map((o: any) => {
+    const d = o.discente_id != null ? mapaDiscentes.get(o.discente_id) : undefined
+    if (!d) return o
+    return {
+      ...o,
+      discente_tipo_curso: d.tipo_curso,
+      discente_data_ingresso: d.data_ingresso,
+      discente_ano_conclusao: d.ano_conclusao,
+      discente_docente_orientador_id: d.docente_orientador_id,
+    }
+  })
+  const resOrientacoes = avaliarColecao(orientacoesAvaliadas, REGRAS_ORIENTACOES)
   const resProjetos = avaliarColecao(projetos_pesquisa, REGRAS_PROJETOS_PESQUISA)
   const resEventos = avaliarColecao(eventos, REGRAS_EVENTOS)
   const resMobilidade = avaliarColecao(mobilidade_docente, REGRAS_MOBILIDADE)
