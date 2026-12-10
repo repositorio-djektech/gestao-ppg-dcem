@@ -439,6 +439,20 @@ describe('Regras de Lacunas - Etapa 1', () => {
           expect(r.avaliar(semDatas as unknown as Orientacao).temLacuna).toBe(false)
         })
 
+        it('discente sem curso cadastrado: vale o curso da orientação, se ele só tem um', () => {
+          const semCurso = { ...comDiscente, inicio: '2025-08', discente_tipo_curso: '' }
+          expect(r.avaliar(semCurso as unknown as Orientacao).temLacuna).toBe(true)
+          expect(
+            r.avaliar({ ...semCurso, discente_cursos_orientacao: 1 } as unknown as Orientacao)
+              .temLacuna,
+          ).toBe(true)
+          // mestrado e doutorado do mesmo discente: as datas do cadastro não dizem de qual curso são
+          expect(
+            r.avaliar({ ...semCurso, discente_cursos_orientacao: 2 } as unknown as Orientacao)
+              .temLacuna,
+          ).toBe(false)
+        })
+
         it('fora do alcance da cascata: coorientação, cancelada, outro curso e sem discente', () => {
           const diverge = { ...comDiscente, inicio: '2024-01' }
           // coorientação: não é principal e o orientador do discente é outro docente

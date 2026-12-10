@@ -422,6 +422,8 @@ export type OrientacaoComDiscente = Orientacao & {
   discente_data_ingresso?: string | null
   discente_ano_conclusao?: string | null
   discente_docente_orientador_id?: number | null
+  /** Cursos (Mestrado/Doutorado) distintos entre as orientações não canceladas do discente */
+  discente_cursos_orientacao?: number
 }
 
 function mesAnoDifere(a: unknown, b: unknown): boolean {
@@ -537,9 +539,13 @@ export const REGRAS_ORIENTACOES: RegraLacuna<Orientacao>[] = [
         o.flag_orientador_principal === true ||
         (o.discente_docente_orientador_id != null &&
           o.docente_id === o.discente_docente_orientador_id)
+      // Discente sem curso cadastrado: vale o curso da orientação, se ele só tem um (migração 20261209)
+      const cursoDoDiscenteConfere = textoVazio(o.discente_tipo_curso)
+        ? (o.discente_cursos_orientacao ?? 1) === 1
+        : curso === normalizarCurso(o.discente_tipo_curso)
       if (
         curso === null ||
-        curso !== normalizarCurso(o.discente_tipo_curso) ||
+        !cursoDoDiscenteConfere ||
         o.cancelado ||
         o.status === 'cancelado' ||
         !principal
@@ -987,11 +993,19 @@ export function consolidarRelatorioLacunas(
   const resDiscentes = avaliarColecao(discentesAvaliados, REGRAS_DISCENTES)
   const resPublicacoes = avaliarColecao(publicacoesAvaliadas, REGRAS_PUBLICACOES)
   const mapaDiscentes = new Map<number, any>(discentes.map((d: any) => [d.id, d]))
+  const cursosPorDiscente = new Map<number, Set<string>>()
+  for (const o of orientacoes as any[]) {
+    const curso = normalizarCurso(o.tipo)
+    if (o.discente_id == null || curso === null || o.cancelado || o.status === 'cancelado') continue
+    if (!cursosPorDiscente.has(o.discente_id)) cursosPorDiscente.set(o.discente_id, new Set())
+    cursosPorDiscente.get(o.discente_id)!.add(curso)
+  }
   const orientacoesAvaliadas = orientacoes.map((o: any) => {
     const d = o.discente_id != null ? mapaDiscentes.get(o.discente_id) : undefined
     if (!d) return o
     return {
       ...o,
+      discente_cursos_orientacao: cursosPorDiscente.get(o.discente_id)?.size ?? 0,
       discente_tipo_curso: d.tipo_curso,
       discente_data_ingresso: d.data_ingresso,
       discente_ano_conclusao: d.ano_conclusao,

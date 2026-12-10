@@ -97,7 +97,7 @@ export async function obterRelatorioLacunas(
       supabase
         .from('docentes')
         .select(
-          'id, nome, categoria, scopus_id, openalex_id, id_lattes, indice_h, bolsa_cnpq, jdp, licenca',
+          'id, nome, categoria, scopus_id, openalex_id, id_lattes, indice_h, bolsa_cnpq, jdp, jdp_desde, ano_doutorado, licenca',
         )
         .order('nome', { ascending: true }),
       supabase

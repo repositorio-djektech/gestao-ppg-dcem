@@ -44,6 +44,77 @@ function anoInvalido(val: unknown): boolean {
   return isNaN(num) || num <= 0
 }
 
+// Mês e ano (D-29). Cópia enxuta de src/lib/datas/mes-ano.ts e src/lib/filtros/segmentos.ts: a Edge
+// Function não importa de src/. Se mudar lá, mude aqui.
+const MES_PADRAO = 2
+
+function parseMesAno(valor: unknown): { ano: number; mes: number } | null {
+  if (valor === null || valor === undefined) return null
+  const t = String(valor).trim()
+  if (!t) return null
+  const anoOk = (a: number) => Number.isInteger(a) && a >= 1900 && a <= 2100
+  const mesOk = (m: number) => Number.isInteger(m) && m >= 1 && m <= 12
+  const diaOk = (d: number, m: number, a: number) => {
+    const dt = new Date(a, m - 1, d)
+    return dt.getFullYear() === a && dt.getMonth() === m - 1 && dt.getDate() === d
+  }
+  let m = t.match(/^(\d{4})$/)
+  if (m) return anoOk(Number(m[1])) ? { ano: Number(m[1]), mes: MES_PADRAO } : null
+  m = t.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/)
+  if (m) {
+    const ano = Number(m[1])
+    const mes = Number(m[2])
+    if (!anoOk(ano) || !mesOk(mes)) return null
+    if (m[3] !== undefined && !diaOk(Number(m[3]), mes, ano)) return null
+    return { ano, mes }
+  }
+  m = t.match(/^(\d{2})[/-](\d{4})$/)
+  if (m) {
+    const ano = Number(m[2])
+    const mes = Number(m[1])
+    return anoOk(ano) && mesOk(mes) ? { ano, mes } : null
+  }
+  m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+  if (m) {
+    const dia = Number(m[1])
+    const mes = Number(m[2])
+    const ano = Number(m[3])
+    return anoOk(ano) && mesOk(mes) && diaOk(dia, mes, ano) ? { ano, mes } : null
+  }
+  return null
+}
+
+function exibirMesAno(valor: unknown): string | null {
+  const p = parseMesAno(valor)
+  if (p) return `${String(p.mes).padStart(2, '0')}/${p.ano}`
+  const texto = String(valor ?? '').trim()
+  return texto || null
+}
+
+function mesAnoAtingido(valor: unknown, hoje: Date = new Date()): boolean {
+  const p = parseMesAno(valor)
+  if (!p) return false
+  return p.ano * 12 + p.mes <= hoje.getFullYear() * 12 + (hoje.getMonth() + 1)
+}
+
+function normalizarCurso(valor: unknown): 'Mestrado' | 'Doutorado' | null {
+  const t = String(valor ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+  if (t === 'mestrado') return 'Mestrado'
+  if (t === 'doutorado') return 'Doutorado'
+  return null
+}
+
+function mesAnoDifere(a: unknown, b: unknown): boolean {
+  const pa = parseMesAno(a)
+  const pb = parseMesAno(b)
+  if (!pa) return false // o discente não tem a data: nada a comparar
+  return !pb || pa.ano !== pb.ano || pa.mes !== pb.mes
+}
+
 function extrairNomeRegistro(registro: any): string {
   if (!registro) return 'Registro'
   if (registro.nome) return String(registro.nome)
@@ -54,7 +125,7 @@ function extrairNomeRegistro(registro: any): string {
   return `ID ${registro.id}`
 }
 
-// 1. DOCENTES (5 regras)
+// 1. DOCENTES
 export const REGRAS_DOCENTES_EDGE: RegraLacunaDef[] = [
   {
     id: 'docente_sem_scopus_id',
@@ -186,9 +257,65 @@ export const REGRAS_DOCENTES_EDGE: RegraLacunaDef[] = [
       }
     },
   },
+  {
+    id: 'docente_jdp_expirado',
+    tabela: 'docentes',
+    campos: ['jdp', 'jdp_desde', 'ano_doutorado'],
+    descricao:
+      'Docente marcado como JDP com condição expirada (4 anos completos como JDP ou 10 anos completos de doutorado)',
+    severidade: 'atencao',
+    grupo: 'Identificação Cadastral',
+    avaliar: (docente) => {
+      if (!docente.jdp) return { temLacuna: false }
+      const anoCorrente = new Date().getFullYear()
+      const jdpDesde = docente.jdp_desde ? Number(docente.jdp_desde) : null
+      const anoDoutorado = docente.ano_doutorado ? Number(docente.ano_doutorado) : null
+
+      const expiradoJdp = jdpDesde !== null && !isNaN(jdpDesde) && jdpDesde + 4 <= anoCorrente
+      const expiradoDoutorado =
+        anoDoutorado !== null && !isNaN(anoDoutorado) && anoDoutorado + 10 <= anoCorrente
+
+      const tem = expiradoJdp || expiradoDoutorado
+      let motivo: string | undefined
+      if (expiradoJdp && expiradoDoutorado) {
+        motivo = `Condição JDP expirada: 4 anos completos como JDP (desde ${jdpDesde}) e 10 anos completos de doutorado (${anoDoutorado})`
+      } else if (expiradoJdp) {
+        motivo = `Condição JDP expirada: início em ${jdpDesde} (4 anos completos, limite máximo da CAPES)`
+      } else if (expiradoDoutorado) {
+        motivo = `Condição JDP expirada: doutorado obtido em ${anoDoutorado} (10 anos completos de doutorado)`
+      }
+
+      return {
+        temLacuna: tem,
+        motivo,
+      }
+    },
+  },
+  {
+    id: 'docente_jdp_sem_categoria_permanente',
+    tabela: 'docentes',
+    campos: ['jdp', 'categoria'],
+    descricao: 'Docente marcado como JDP sem categoria Permanente',
+    severidade: 'critica',
+    grupo: 'Identificação Cadastral',
+    avaliar: (docente) => {
+      if (!docente.jdp) return { temLacuna: false }
+      const isPermanente =
+        String(docente.categoria || '')
+          .toLowerCase()
+          .trim() === 'permanente'
+      const tem = !isPermanente
+      return {
+        temLacuna: tem,
+        motivo: tem
+          ? `Docente marcado como JDP com categoria "${docente.categoria || 'Não informada'}". Apenas docentes Permanentes podem ser JDP.`
+          : undefined,
+      }
+    },
+  },
 ]
 
-// 2. DISCENTES (4 regras)
+// 2. DISCENTES
 export const REGRAS_DISCENTES_EDGE: RegraLacunaDef[] = [
   {
     id: 'discente_sem_cpf',
@@ -209,7 +336,7 @@ export const REGRAS_DISCENTES_EDGE: RegraLacunaDef[] = [
     id: 'discente_sem_data_ingresso',
     tabela: 'discentes',
     campos: ['data_ingresso'],
-    descricao: 'Discente sem data de ingresso',
+    descricao: 'Discente sem ano de ingresso',
     severidade: 'atencao',
     grupo: 'Identificação Cadastral',
     avaliar: (discente) => {
@@ -299,7 +426,7 @@ export const REGRAS_DISCENTES_EDGE: RegraLacunaDef[] = [
   },
 ]
 
-// 3. PUBLICAÇÕES (3 regras)
+// 3. PUBLICAÇÕES
 export const REGRAS_PUBLICACOES_EDGE: RegraLacunaDef[] = [
   {
     id: 'publicacao_sem_ano',
@@ -377,7 +504,7 @@ export const REGRAS_PUBLICACOES_EDGE: RegraLacunaDef[] = [
   },
 ]
 
-// 4. ORIENTAÇÕES (3 regras)
+// 4. ORIENTAÇÕES
 export const REGRAS_ORIENTACOES_EDGE: RegraLacunaDef[] = [
   {
     id: 'orientacao_sem_docente',
@@ -423,6 +550,128 @@ export const REGRAS_ORIENTACOES_EDGE: RegraLacunaDef[] = [
       return {
         temLacuna: tem,
         motivo: tem ? 'Data ou ano de início da orientação não informado' : undefined,
+      }
+    },
+  },
+  {
+    id: 'orientacao_sem_termino_previsto',
+    tabela: 'orientacoes',
+    campos: ['fim'],
+    descricao: 'Orientação de mestrado/doutorado sem término previsto',
+    severidade: 'atencao',
+    grupo: 'Acadêmico',
+    avaliar: (ori) => {
+      const aplica =
+        normalizarCurso(ori.tipo) !== null && !ori.cancelado && ori.status !== 'cancelado'
+      const tem = aplica && textoVazio(ori.fim)
+      return {
+        temLacuna: tem,
+        motivo: tem
+          ? 'Término previsto não informado (mestrado: 24 meses; doutorado: 48 a partir do início)'
+          : undefined,
+      }
+    },
+  },
+  {
+    id: 'orientacao_inicio_igual_termino',
+    tabela: 'orientacoes',
+    campos: ['inicio', 'fim'],
+    descricao: 'Orientação de mestrado/doutorado com início igual ao término',
+    severidade: 'atencao',
+    grupo: 'Acadêmico',
+    avaliar: (ori) => {
+      const ini = parseMesAno(ori.inicio)
+      const fim = parseMesAno(ori.fim)
+      const tem =
+        normalizarCurso(ori.tipo) !== null &&
+        !ori.cancelado &&
+        ini !== null &&
+        fim !== null &&
+        ini.ano === fim.ano &&
+        ini.mes === fim.mes
+      return {
+        temLacuna: tem,
+        motivo: tem
+          ? `Início e término em ${exibirMesAno(ori.inicio)}: provavelmente valor provisório do Lattes; informar as datas reais`
+          : undefined,
+      }
+    },
+  },
+  {
+    id: 'orientacao_datas_divergentes_do_discente',
+    tabela: 'orientacoes',
+    campos: ['inicio', 'fim'],
+    descricao: 'Orientação de mestrado/doutorado com datas diferentes do cadastro do discente',
+    severidade: 'atencao',
+    grupo: 'Acadêmico',
+    avaliar: (ori) => {
+      const o = ori
+      const curso = normalizarCurso(o.tipo)
+      const principal =
+        o.flag_orientador_principal === true ||
+        (o.discente_docente_orientador_id != null &&
+          o.docente_id === o.discente_docente_orientador_id)
+      // Discente sem curso cadastrado: vale o curso da orientação, se ele só tem um (migração 20261209)
+      const cursoDoDiscenteConfere = textoVazio(o.discente_tipo_curso)
+        ? (o.discente_cursos_orientacao ?? 1) === 1
+        : curso === normalizarCurso(o.discente_tipo_curso)
+      if (
+        curso === null ||
+        !cursoDoDiscenteConfere ||
+        o.cancelado ||
+        o.status === 'cancelado' ||
+        !principal
+      ) {
+        return { temLacuna: false }
+      }
+      const iniDifere = mesAnoDifere(o.discente_data_ingresso, o.inicio)
+      const fimDifere = mesAnoDifere(o.discente_ano_conclusao, o.fim)
+      const tem = iniDifere || fimDifere
+      const partes: string[] = []
+      if (iniDifere) {
+        partes.push(
+          `início ${exibirMesAno(o.inicio) || 'em branco'} (discente: ${exibirMesAno(o.discente_data_ingresso)})`,
+        )
+      }
+      if (fimDifere) {
+        partes.push(
+          `término ${exibirMesAno(o.fim) || 'em branco'} (discente: ${exibirMesAno(o.discente_ano_conclusao)})`,
+        )
+      }
+      return {
+        temLacuna: tem,
+        motivo: tem
+          ? `Datas diferentes do cadastro do discente: ${partes.join('; ')}. Ajuste em Discentes (a orientação acompanha)`
+          : undefined,
+      }
+    },
+  },
+  {
+    id: 'orientacao_termino_proximo',
+    tabela: 'orientacoes',
+    campos: ['fim'],
+    descricao: 'Orientação de mestrado/doutorado com término previsto nos próximos 3 meses',
+    severidade: 'atencao',
+    grupo: 'Acadêmico',
+    avaliar: (ori) => {
+      const fim = parseMesAno(ori.fim)
+      if (
+        normalizarCurso(ori.tipo) === null ||
+        ori.cancelado ||
+        ori.status === 'cancelado' ||
+        !fim
+      ) {
+        return { temLacuna: false }
+      }
+      const hoje = new Date()
+      const mesesAte = fim.ano * 12 + fim.mes - (hoje.getFullYear() * 12 + hoje.getMonth() + 1)
+      // Mês atual ou anterior já concluiu (D-29). Nos 3 meses seguintes ainda dá tempo de prorrogar.
+      const tem = !mesAnoAtingido(ori.fim, hoje) && mesesAte >= 1 && mesesAte <= 3
+      return {
+        temLacuna: tem,
+        motivo: tem
+          ? `Conclui em ${exibirMesAno(ori.fim)}. Se houver prorrogação, altere o término antes dessa data`
+          : undefined,
       }
     },
   },
@@ -765,19 +1014,25 @@ Deno.serve(async (req: Request) => {
     ] = await Promise.all([
       supabase
         .from('docentes')
-        .select('id, nome, categoria, scopus_id, openalex_id, id_lattes, indice_h, bolsa_cnpq')
+        .select(
+          'id, nome, categoria, scopus_id, openalex_id, id_lattes, indice_h, bolsa_cnpq, jdp, jdp_desde, ano_doutorado',
+        )
         .order('nome', { ascending: true }),
       supabase
         .from('discentes')
         .select(
-          'id, nome, cpf, data_ingresso, status, link_lattes, docente_orientador_id, projeto_id',
+          'id, nome, cpf, data_ingresso, ano_conclusao, tipo_curso, status, link_lattes, docente_orientador_id, projeto_id',
         )
         .order('nome', { ascending: true }),
       supabase
         .from('publicacoes')
         .select('id, titulo, autores, periodico, ano, doi, fator_impacto_jcr')
         .order('ano', { ascending: false }),
-      supabase.from('orientacoes').select('id, tipo, inicio, fim, status, docente_id, discente_id'),
+      supabase
+        .from('orientacoes')
+        .select(
+          'id, tipo, inicio, fim, status, cancelado, flag_orientador_principal, docente_id, discente_id',
+        ),
       supabase
         .from('projetos_pesquisa')
         .select('id, titulo, inicio, fim, financiamento, orgao_fomento, coordenador_id'),
@@ -883,10 +1138,33 @@ Deno.serve(async (req: Request) => {
       total_docentes_vinculados: mapaPubsDocentes.get(p.id) || 0,
     }))
 
+    // D-46: a regra de divergência compara a orientação com o cadastro do discente
+    const mapaDiscentes = new Map<number, any>((discentesRes.data || []).map((d: any) => [d.id, d]))
+    const cursosPorDiscente = new Map<number, Set<string>>()
+    for (const o of orientacoesRes.data || []) {
+      const curso = normalizarCurso(o.tipo)
+      if (o.discente_id == null || curso === null || o.cancelado || o.status === 'cancelado')
+        continue
+      if (!cursosPorDiscente.has(o.discente_id)) cursosPorDiscente.set(o.discente_id, new Set())
+      cursosPorDiscente.get(o.discente_id)!.add(curso)
+    }
+    const orientacoesEnriquecidas = (orientacoesRes.data || []).map((o: any) => {
+      const d = o.discente_id != null ? mapaDiscentes.get(o.discente_id) : undefined
+      if (!d) return o
+      return {
+        ...o,
+        discente_cursos_orientacao: cursosPorDiscente.get(o.discente_id)?.size ?? 0,
+        discente_tipo_curso: d.tipo_curso,
+        discente_data_ingresso: d.data_ingresso,
+        discente_ano_conclusao: d.ano_conclusao,
+        discente_docente_orientador_id: d.docente_orientador_id,
+      }
+    })
+
     const avalDocentes = avaliarColecaoEdge(docentesEnriquecidos, REGRAS_DOCENTES_EDGE)
     const avalDiscentes = avaliarColecaoEdge(discentesEnriquecidos, REGRAS_DISCENTES_EDGE)
     const avalPublicacoes = avaliarColecaoEdge(publicacoesEnriquecidas, REGRAS_PUBLICACOES_EDGE)
-    const avalOrientacoes = avaliarColecaoEdge(orientacoesRes.data || [], REGRAS_ORIENTACOES_EDGE)
+    const avalOrientacoes = avaliarColecaoEdge(orientacoesEnriquecidas, REGRAS_ORIENTACOES_EDGE)
     const avalProjetos = avaliarColecaoEdge(projetosRes.data || [], REGRAS_PROJETOS_PESQUISA_EDGE)
     const avalEventos = avaliarColecaoEdge(eventosRes.data || [], REGRAS_EVENTOS_EDGE)
     const avalMobilidade = avaliarColecaoEdge(mobilidadeRes.data || [], REGRAS_MOBILIDADE_EDGE)
