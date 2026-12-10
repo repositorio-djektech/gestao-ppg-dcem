@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { usePeriodo } from '@/hooks/use-periodo'
 import { rotuloPeriodo } from '@/lib/periodos/periodo'
+import { LoginDocentesSwitch } from '@/components/LoginDocentesSwitch'
+import { podeAlterarLoginDocentes } from '@/services/permissoes'
 
 interface AppHeaderProps {
   onToggleSidebar?: () => void
@@ -15,7 +17,7 @@ interface AppHeaderProps {
 
 export function AppHeader({ onToggleSidebar, sidebarOpen }: AppHeaderProps = {}) {
   const { periodo } = usePeriodo()
-  const { isSuporte, isCoordenador } = useAuth()
+  const { isSuporte, isCoordenador, role } = useAuth()
   // Configurações (períodos) só abre para suporte e coordenação (D-32)
   const podeAbrirConfiguracoes = Boolean(isSuporte || isCoordenador)
   return (
@@ -49,38 +51,43 @@ export function AppHeader({ onToggleSidebar, sidebarOpen }: AppHeaderProps = {})
 
       {/* Extremidade DIREITA do header: período de avaliação ativo (D-32); abre as Configurações */}
       <div className="flex items-center shrink-0">
-        {(() => {
-          const badge = (
-            <Badge
-              variant="outline"
-              className={cn(
-                'font-mono text-xs sm:text-sm px-2.5 sm:px-3 py-1 bg-primary/10 text-primary border border-primary/25 rounded-full flex items-center gap-1.5 shadow-xs select-none font-medium',
-                podeAbrirConfiguracoes
-                  ? 'hover:bg-primary/20 cursor-pointer transition-colors'
-                  : 'hover:bg-primary/10 cursor-default pointer-events-none transition-none',
-              )}
-              title={
-                podeAbrirConfiguracoes
-                  ? `Período de avaliação CAPES: ${periodo.nome}. Clique para abrir as Configurações`
-                  : `Período de avaliação CAPES: ${periodo.nome}`
-              }
-            >
-              <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
-              <span>{rotuloPeriodo(periodo).replace('–', ' - ')}</span>
-            </Badge>
-          )
-          return podeAbrirConfiguracoes ? (
-            <Link
-              to="/configuracoes"
-              className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              aria-label="Abrir Configurações (período de avaliação)"
-            >
-              {badge}
-            </Link>
-          ) : (
-            badge
-          )
-        })()}
+        {/* Suporte e coordenação veem a chave do login dos docentes no lugar do badge (D-47) */}
+        {podeAlterarLoginDocentes(role) ? (
+          <LoginDocentesSwitch />
+        ) : (
+          (() => {
+            const badge = (
+              <Badge
+                variant="outline"
+                className={cn(
+                  'font-mono text-xs sm:text-sm px-2.5 sm:px-3 py-1 bg-primary/10 text-primary border border-primary/25 rounded-full flex items-center gap-1.5 shadow-xs select-none font-medium',
+                  podeAbrirConfiguracoes
+                    ? 'hover:bg-primary/20 cursor-pointer transition-colors'
+                    : 'hover:bg-primary/10 cursor-default pointer-events-none transition-none',
+                )}
+                title={
+                  podeAbrirConfiguracoes
+                    ? `Período de avaliação CAPES: ${periodo.nome}. Clique para abrir as Configurações`
+                    : `Período de avaliação CAPES: ${periodo.nome}`
+                }
+              >
+                <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span>{rotuloPeriodo(periodo).replace('–', ' - ')}</span>
+              </Badge>
+            )
+            return podeAbrirConfiguracoes ? (
+              <Link
+                to="/configuracoes"
+                className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label="Abrir Configurações (período de avaliação)"
+              >
+                {badge}
+              </Link>
+            ) : (
+              badge
+            )
+          })()
+        )}
       </div>
     </header>
   )

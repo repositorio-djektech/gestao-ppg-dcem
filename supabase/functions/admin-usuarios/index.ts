@@ -1,6 +1,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
+import { loginDocentesFechado, MENSAGEM_LOGIN_DOCENTES_FECHADO } from '../_shared/auth.ts'
 
 interface CriarUsuarioPayload {
   acao: 'criar'
@@ -192,6 +193,16 @@ Deno.serve(async (req: Request) => {
     // AÇÃO 3: AUTOCADASTRO DE DOCENTE VIA CPF (público / self-service)
     // ==========================================
     if (payload.acao === 'signup-docente') {
+      // D-47: com o login dos docentes fechado, nem o cadastro de docente novo é aceito. Se a consulta
+      // falhar, segue (falha liberando).
+      const { data: statusLogin } = await adminClient.rpc('login_docentes_status')
+      if (loginDocentesFechado(statusLogin)) {
+        return new Response(
+          JSON.stringify({ sucesso: false, mensagem: MENSAGEM_LOGIN_DOCENTES_FECHADO }),
+          { status: 403, headers: { 'Content-Type': 'application/json', ...corsHeaders } },
+        )
+      }
+
       const cpfDigitos = (payload.cpf || '').replace(/\D/g, '')
       const email = payload.email?.trim().toLowerCase()
       const password = payload.password?.trim()

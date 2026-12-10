@@ -26,8 +26,7 @@ export interface PerfilChamador {
 }
 
 export type ResultadoAutenticacao =
-  | { ok: true; perfil: PerfilChamador }
-  | { ok: false; status: 401 | 403; mensagem: string }
+  { ok: true; perfil: PerfilChamador } | { ok: false; status: 401 | 403; mensagem: string }
 
 export interface DependenciasAutenticacao {
   /** Valor do cabeçalho Authorization (`Bearer <token>`), ou null. */
@@ -38,7 +37,27 @@ export interface DependenciasAutenticacao {
   buscarPerfil: (
     userId: string,
   ) => Promise<{ role?: string | null; docente_id?: number | null } | null>
+  /**
+   * D-47: o login dos docentes está fechado (31/12 23:59:59 até a coordenação liberar)? Opcional:
+   * sem esta dependência nada muda. Se ela falhar, o docente NÃO é barrado (falha liberando).
+   */
+  loginDocentesFechado?: () => Promise<boolean>
 }
+
+/**
+ * Lê o retorno da função `login_docentes_status` do banco (`{ liberado, libera_ate, agora }`).
+ * Qualquer coisa fora do esperado conta como "não fechado": um erro nunca tranca o sistema.
+ */
+export function loginDocentesFechado(status: unknown): boolean {
+  return (
+    typeof status === 'object' &&
+    status !== null &&
+    (status as { liberado?: unknown }).liberado === false
+  )
+}
+
+export const MENSAGEM_LOGIN_DOCENTES_FECHADO =
+  'O acesso dos docentes está fechado para a avaliação. Aguarde a liberação da coordenação.'
 
 export async function autenticarChamador(
   deps: DependenciasAutenticacao,
@@ -77,6 +96,16 @@ export async function autenticarChamador(
     .toLowerCase()
   if (!perfil || !(PAPEIS_VALIDOS as readonly string[]).includes(role)) {
     return { ok: false, status: 403, mensagem: 'Usuário sem perfil de acesso ao programa.' }
+  }
+
+  if (role === 'docente' && deps.loginDocentesFechado) {
+    let fechado = false
+    try {
+      fechado = await deps.loginDocentesFechado()
+    } catch {
+      fechado = false
+    }
+    if (fechado) return { ok: false, status: 403, mensagem: MENSAGEM_LOGIN_DOCENTES_FECHADO }
   }
 
   const docenteId = Number(perfil.docente_id)

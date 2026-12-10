@@ -22,12 +22,20 @@ import { toast } from 'sonner'
 import backImgSignin from '@/assets/back-img-signin-cc601.webp'
 import p2cemUfs from '@/assets/p2cem-ufs.png'
 import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt'
+import { useLoginDocentes } from '@/hooks/use-login-docentes'
+import { MENSAGEM_FECHAMENTO_DOCENTES } from '@/lib/login-docentes/fechamento'
 
 // Tela de Login e Cadastro do PPG DCEM
 
 export default function Login() {
   const { signIn, reloadProfile } = useAuth()
   const navigate = useNavigate()
+  const {
+    liberado: docentesLiberados,
+    mensagem: mensagemFechamento,
+    limparMensagem,
+  } = useLoginDocentes()
+  const mostrarAvisoFechamento = !docentesLiberados || Boolean(mensagemFechamento)
   const [cpf, setCpf] = useState('')
   const [email, setEmail] = useState('')
   const [usuario, setUsuario] = useState('')
@@ -67,8 +75,14 @@ export default function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    limparMensagem()
 
     if (mode === 'register') {
+      // Cadastro de docente fica fechado junto com o login dos docentes (D-47)
+      if (!docentesLiberados) {
+        setError(MENSAGEM_FECHAMENTO_DOCENTES)
+        return
+      }
       const cpfDigitos = cpf.replace(/\D/g, '')
       if (cpfDigitos.length !== 11) {
         setError('Por favor, informe um CPF completo com 11 dígitos.')
@@ -337,6 +351,19 @@ export default function Login() {
                 </div>
               )}
 
+              {mostrarAvisoFechamento && (
+                <Alert
+                  role="status"
+                  data-testid="aviso-login-docentes-fechado"
+                  className="border-amber-300 bg-amber-50 py-2"
+                >
+                  <AlertDescription className="text-sm text-amber-900">
+                    {MENSAGEM_FECHAMENTO_DOCENTES} Coordenação e suporte continuam entrando
+                    normalmente.
+                  </AlertDescription>
+                </Alert>
+              )}
+
               {error && (
                 <Alert className="border-red-200 bg-red-50 py-2">
                   <AlertDescription className="text-sm text-red-600">{error}</AlertDescription>
@@ -363,17 +390,19 @@ export default function Login() {
                 >
                   Esqueceu a senha?
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError('')
-                    setCpf('')
-                    setMode('register')
-                  }}
-                  className="text-xs text-slate-600 transition-colors hover:text-primary hover:underline focus:outline-none"
-                >
-                  Não tem conta? Cadastre-se.
-                </button>
+                {docentesLiberados && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('')
+                      setCpf('')
+                      setMode('register')
+                    }}
+                    className="text-xs text-slate-600 transition-colors hover:text-primary hover:underline focus:outline-none"
+                  >
+                    Não tem conta? Cadastre-se.
+                  </button>
+                )}
               </div>
             )}
             {mode === 'register' && (

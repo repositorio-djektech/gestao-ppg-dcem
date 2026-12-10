@@ -5,6 +5,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   autenticarChamador,
+  loginDocentesFechado,
+  MENSAGEM_LOGIN_DOCENTES_FECHADO,
   restringirAvaliacoesAoDocente,
   respostaNegada,
   type DependenciasAutenticacao,
@@ -88,6 +90,65 @@ describe('autenticarChamador (P-38)', () => {
       deps({ buscarPerfil: async () => ({ role: 'docente', docente_id: null }) }),
     )
     expect(semDocente.ok && semDocente.perfil.docenteId).toBe(null)
+  })
+})
+
+describe('login dos docentes fechado (D-47)', () => {
+  const perfilDe = (role: string) => async () => ({ role, docente_id: 7 })
+
+  it('docente com o login fechado: 403 com a mensagem do fechamento', async () => {
+    const r = await autenticarChamador(
+      deps({ buscarPerfil: perfilDe('docente'), loginDocentesFechado: async () => true }),
+    )
+    expect(r).toEqual({ ok: false, status: 403, mensagem: MENSAGEM_LOGIN_DOCENTES_FECHADO })
+  })
+
+  it('docente com o login liberado passa', async () => {
+    const r = await autenticarChamador(
+      deps({ buscarPerfil: perfilDe('docente'), loginDocentesFechado: async () => false }),
+    )
+    expect(r.ok).toBe(true)
+  })
+
+  it('os outros papéis passam mesmo com o login dos docentes fechado (e nem consultam)', async () => {
+    let consultas = 0
+    for (const role of ['suporte', 'coordenador', 'auxiliar', 'capes']) {
+      const r = await autenticarChamador(
+        deps({
+          buscarPerfil: perfilDe(role),
+          loginDocentesFechado: async () => {
+            consultas++
+            return true
+          },
+        }),
+      )
+      expect(r.ok).toBe(true)
+    }
+    expect(consultas).toBe(0)
+  })
+
+  it('falha ao consultar o fechamento libera o docente (nunca tranca por erro)', async () => {
+    const r = await autenticarChamador(
+      deps({
+        buscarPerfil: perfilDe('docente'),
+        loginDocentesFechado: async () => {
+          throw new Error('banco fora do ar')
+        },
+      }),
+    )
+    expect(r.ok).toBe(true)
+  })
+
+  it('sem a dependência, nada muda para o docente', async () => {
+    expect((await autenticarChamador(deps({ buscarPerfil: perfilDe('docente') }))).ok).toBe(true)
+  })
+
+  it('loginDocentesFechado lê o status do banco: só liberado=false fecha', () => {
+    expect(loginDocentesFechado({ liberado: false })).toBe(true)
+    expect(loginDocentesFechado({ liberado: true })).toBe(false)
+    for (const estranho of [null, undefined, 'x', 1, {}, { liberado: 'false' }]) {
+      expect(loginDocentesFechado(estranho)).toBe(false)
+    }
   })
 })
 

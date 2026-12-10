@@ -210,6 +210,14 @@ export function podeEditarConfiguracoes(role: Role | null | undefined): boolean 
 }
 
 /**
+ * D-47: reabrir o login dos docentes depois do fechamento anual (31/12 23:59:59) é da coordenação:
+ * suporte e coordenador. A função do banco (`liberar_login_docentes`) repete a regra.
+ */
+export function podeAlterarLoginDocentes(role: Role | null | undefined): boolean {
+  return role === 'suporte' || role === 'coordenador'
+}
+
+/**
  * Determina se o usuário pode excluir um registro específico na tabela indicada.
  * - suporte, coordenador: pode excluir qualquer registro.
  * - auxiliar: não pode excluir (política global do sistema).

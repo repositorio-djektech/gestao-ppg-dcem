@@ -4,6 +4,7 @@ import { corsHeaders } from '../_shared/cors.ts'
 import { aplicarCiclo, resumirAvaliacoes, janelaAvaliacaoDocente } from './pdq.ts'
 import {
   autenticarChamador,
+  loginDocentesFechado,
   respostaNegada,
   restringirAvaliacoesAoDocente,
 } from '../_shared/auth.ts'
@@ -60,6 +61,10 @@ Deno.serve(async (req: Request) => {
           .eq('user_id', userId)
           .maybeSingle()
         return data
+      },
+      loginDocentesFechado: async () => {
+        const { data } = await adminClient.rpc('login_docentes_status')
+        return loginDocentesFechado(data)
       },
     })
     if (!acesso.ok) return respostaNegada(acesso, corsHeaders)

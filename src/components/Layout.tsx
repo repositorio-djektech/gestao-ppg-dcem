@@ -4,10 +4,12 @@ import { useAuth } from '@/hooks/use-auth'
 import { AppSidebar } from './AppSidebar'
 import { AppHeader } from './AppHeader'
 import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt'
-import { Loader2 } from 'lucide-react'
+import { Loader2, TriangleAlert } from 'lucide-react'
+import { useLoginDocentes } from '@/hooks/use-login-docentes'
 
 export function Layout() {
-  const { session, loading } = useAuth()
+  const { session, loading, role } = useAuth()
+  const { avisoFechamento, rotuloFechamento } = useLoginDocentes()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -49,6 +51,19 @@ export function Layout() {
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         />
+        {/* Aviso aos docentes nos últimos 7 dias antes do fechamento anual (D-47) */}
+        {role === 'docente' && avisoFechamento && rotuloFechamento && (
+          <div
+            role="status"
+            className="flex shrink-0 items-start gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+          >
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              O sistema fecha para docentes em <strong>{rotuloFechamento}</strong>. Conclua suas
+              atualizações antes disso: depois, só a coordenação acessa até a liberação.
+            </span>
+          </div>
+        )}
         {/* Área interna de conteúdo: fundo com contraste suave e sombra sutil para destaque */}
         <main className="flex-1 overflow-y-auto p-4 md:p-6 shadow-inner flex flex-col min-h-0">
           <Outlet />

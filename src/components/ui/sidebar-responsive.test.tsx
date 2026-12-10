@@ -12,10 +12,14 @@ import { AppSidebar } from '@/components/AppSidebar'
 import { AppHeader } from '@/components/AppHeader'
 
 // Mock useAuth
-const mockAuth = vi.hoisted(() => ({ isCoordenador: false }))
+const mockAuth = vi.hoisted(() => ({
+  isCoordenador: false,
+  role: null as string | null,
+}))
 vi.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({
     isCoordenador: mockAuth.isCoordenador,
+    role: mockAuth.role,
     session: { user: { id: 'test-user' } },
     profile: { name: 'Prof. Teste', email: 'teste@ufs.br', role: 'suporte' },
     loading: false,
@@ -136,7 +140,7 @@ describe('Responsividade Sidebar e Header (Mobile e Tablet Portrait)', () => {
     expect(html).toContain('sidebar-scrollbar')
   })
 
-  it('9. badge do período fica inerte sem acesso e vira link para Configurações com acesso', () => {
+  it('9. badge do período fica inerte sem acesso; suporte e coordenação veem a chave do login dos docentes no lugar dele (D-47)', () => {
     const semAcesso = renderToString(
       <MemoryRouter>
         <AppHeader />
@@ -145,18 +149,23 @@ describe('Responsividade Sidebar e Header (Mobile e Tablet Portrait)', () => {
     expect(semAcesso).toContain('2025 - 2028')
     expect(semAcesso).toContain('pointer-events-none')
     expect(semAcesso).not.toContain('href="/configuracoes"')
+    expect(semAcesso).not.toContain('login-docentes-switch')
 
-    mockAuth.isCoordenador = true
-    try {
-      const comAcesso = renderToString(
-        <MemoryRouter>
-          <AppHeader />
-        </MemoryRouter>,
-      )
-      expect(comAcesso).toContain('href="/configuracoes"')
-      expect(comAcesso).toContain('cursor-pointer')
-    } finally {
-      mockAuth.isCoordenador = false
+    for (const role of ['coordenador', 'suporte']) {
+      mockAuth.isCoordenador = role === 'coordenador'
+      mockAuth.role = role
+      try {
+        const comAcesso = renderToString(
+          <MemoryRouter>
+            <AppHeader />
+          </MemoryRouter>,
+        )
+        expect(comAcesso).toContain('login-docentes-switch')
+        expect(comAcesso).not.toContain('href="/configuracoes"')
+      } finally {
+        mockAuth.isCoordenador = false
+        mockAuth.role = null
+      }
     }
   })
 

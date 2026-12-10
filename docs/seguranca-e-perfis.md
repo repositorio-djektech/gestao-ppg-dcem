@@ -124,7 +124,7 @@ CREATE POLICY docentes_delete_staff ON public.docentes
 
 ### 3.1 Funções Auxiliares de Segurança no Banco
 
-- `get_user_role()`: Recupera o papel do usuário autenticado a partir de `public.profiles`.
+- `get_user_role()`: Recupera o papel do usuário autenticado a partir de `public.profiles`. Com o login dos docentes fechado (D-47), devolve `docente_bloqueado` no lugar de `docente`: nenhuma policy casa com esse valor, então um token ainda vivo perde o acesso restrito do docente na hora.
 - `is_admin_staff()`: Retorna `true` se o usuário for `suporte`, `coordenador` ou `auxiliar`.
 - `get_user_docente_id()`: Retorna o ID numérico do docente vinculado ao `auth.uid()` corrente.
 - `alterar_papel(user_uuid, novo_papel)`: Função `SECURITY DEFINER` executada exclusivamente por usuários `suporte` ou `coordenador` para alterar o papel de contas de terceiros com validação de enum. Suporte e coordenador atribuem qualquer um dos 5 papéis a qualquer usuário, menos a si mesmos (D-45).
@@ -160,5 +160,15 @@ O **coordenador adjunto** tem o papel `coordenador` (as mesmas permissões) e o 
 - `avaliacao-reconducao`: o **docente** recebe os cards gerais e só a **própria** avaliação na lista (D-25), agora também no servidor.
 - `relatorio-lacunas`: o **docente** recebe 403 (ele vê só as lacunas dos próprios registros, calculadas no navegador).
 - Antes (até 21/11/2026), as duas primeiras caíam na chave de serviço quando não vinha o cabeçalho e devolviam todos os dados a qualquer chamada anônima.
+
+### Fechamento anual do login dos docentes (D-47, H-36, F-06)
+
+Todo ano, em **31/12 às 23:59:59 (America/Sao_Paulo)**, o login dos docentes fecha e só volta quando a coordenação ou o suporte libera. Só o papel `docente` é afetado; suporte, coordenador, auxiliar e capes continuam entrando.
+
+- **Estado:** `ppg_configuracoes.docentes_liberados_ate` (instante). Fechado = `now() >= docentes_liberados_ate`. Não há cron: o bloqueio vale no instante certo mesmo que nada rode. Valor inicial: 31/12/2026 23:59:59.
+- **Liberar:** `liberar_login_docentes()` (suporte e coordenador; `anon` sem EXECUTE) grava o próximo 31/12 23:59:59, então o fechamento do ano seguinte é automático. A chave do header só libera; não bloqueia manualmente.
+- **Leitura:** `login_docentes_status()` devolve `{liberado, libera_ate, agora}` (a tela de login precisa dela antes da sessão; não expõe dado pessoal). O navegador usa a hora do servidor, não a do computador.
+- **Camadas:** (1) RLS: `get_user_role()` devolve `docente_bloqueado`; (2) Auth Hook `custom_access_token` (`hook_bloqueia_login_docentes`) recusa login e renovação de token do docente; (3) Edge Functions respondem **403** ao docente (`_shared/auth.ts`) e `signup-docente` recusa cadastro; (4) navegador: faixa de aviso nos 7 últimos dias, logout na hora do fechamento e aviso na tela de login.
+- **Passo manual:** habilitar o hook em Authentication → Hooks → Custom Access Token → `public.hook_bloqueia_login_docentes`. Ele é *fail-open* (erro libera), para nunca trancar a coordenação. Sem o hook, a RLS e o navegador ainda barram o docente, mas o token vigente (até 1 h) continua lendo tabelas com leitura aberta.
 
 > **Regra Obrigatória:** Segredos de serviços externos de backend (como a chave da Elsevier) nunca devem ser injetados em variáveis de ambiente do cliente e nunca devem ser trafegados para o navegador.

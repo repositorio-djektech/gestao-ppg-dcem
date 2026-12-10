@@ -1,7 +1,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
-import { autenticarChamador, respostaNegada } from '../_shared/auth.ts'
+import { autenticarChamador, loginDocentesFechado, respostaNegada } from '../_shared/auth.ts'
 import {
   montarScopusQuery,
   extrairDocumentIdsDeBusca,
@@ -52,6 +52,10 @@ Deno.serve(async (req: Request) => {
           .eq('user_id', userId)
           .maybeSingle()
         return data
+      },
+      loginDocentesFechado: async () => {
+        const { data } = await adminClient.rpc('login_docentes_status')
+        return loginDocentesFechado(data)
       },
     })
     if (!acesso.ok) return respostaNegada(acesso, corsHeaders)
