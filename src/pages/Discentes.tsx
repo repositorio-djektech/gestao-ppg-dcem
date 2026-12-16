@@ -23,6 +23,7 @@ import type { ColumnDef, FieldDef } from '@/components/crud/types'
 import { discentesService } from '@/services/discentes'
 import { docentesService } from '@/services/docentes'
 import { projetosPesquisaService } from '@/services/projetos-pesquisa'
+import { campoProjetoVinculadoDoDocente } from '@/components/crud/campos-extras'
 import { supabase } from '@/lib/supabase/client'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -651,18 +652,8 @@ export default function Discentes() {
             formAtual: currentData,
           }),
       },
-      {
-        key: 'projeto_id',
-        label: 'Projeto Principal',
-        type: 'select',
-        options: projetos.map((p) => ({
-          value: String(p.id),
-          label: `${p.titulo.slice(0, 70)}${p.titulo.length > 70 ? '…' : ''}`,
-        })),
-        placeholder: 'Selecione o projeto vinculado...',
-        helperText:
-          'Projeto de pesquisa em que o discente atua (também gerenciável em /projetos-pesquisa)',
-      },
+      // H-34: só os projetos do docente e do orientador selecionado (coordenação vê todos)
+      campoProjetoVinculadoDoDocente(['docente_orientador_id']),
       {
         key: 'link_comprovacao',
         label: 'Link de Comprovação',
@@ -672,7 +663,7 @@ export default function Discentes() {
       },
       { key: 'observacoes', label: 'Observações', type: 'textarea', rows: 2 },
     ],
-    [docentes, projetos, isDocente, role, docenteIdLogado, docentesOpcoes],
+    [docentes, isDocente, role, docenteIdLogado, docentesOpcoes],
   )
 
   const customDiscentesService = useMemo(() => {
