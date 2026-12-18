@@ -231,7 +231,10 @@ export const REGRAS_DISCENTES: RegraLacuna<Discente>[] = [
     severidade: 'critica',
     grupo: 'Identificação Cadastral',
     avaliar: (discente) => {
-      const tem = textoVazio(discente.cpf)
+      // D-49: o número do CPF só é lido pela gestão e pelo orientador; o indicador aberto
+      // `cpf_informado` mantém a lacuna certa para todos os perfis.
+      const tem =
+        discente.cpf_informado !== undefined ? !discente.cpf_informado : textoVazio(discente.cpf)
       return {
         temLacuna: tem,
         motivo: tem ? 'CPF não informado' : undefined,

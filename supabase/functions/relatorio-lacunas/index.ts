@@ -325,7 +325,9 @@ export const REGRAS_DISCENTES_EDGE: RegraLacunaDef[] = [
     severidade: 'critica',
     grupo: 'Identificação Cadastral',
     avaliar: (discente) => {
-      const tem = textoVazio(discente.cpf)
+      // D-49: usa o indicador aberto, sem ler o número do CPF.
+      const tem =
+        discente.cpf_informado !== undefined ? !discente.cpf_informado : textoVazio(discente.cpf)
       return {
         temLacuna: tem,
         motivo: tem ? 'CPF não informado' : undefined,
@@ -1025,7 +1027,7 @@ Deno.serve(async (req: Request) => {
       supabase
         .from('discentes')
         .select(
-          'id, nome, cpf, data_ingresso, ano_conclusao, tipo_curso, status, link_lattes, docente_orientador_id, projeto_id',
+          'id, nome, cpf_informado, data_ingresso, ano_conclusao, tipo_curso, status, link_lattes, docente_orientador_id, projeto_id',
         )
         .order('nome', { ascending: true }),
       supabase

@@ -28,3 +28,15 @@ export function formatarCpf(valor?: string | null): string {
   }
   return `${apenasDigitos.slice(0, 3)}.${apenasDigitos.slice(3, 6)}.${apenasDigitos.slice(6, 9)}-${apenasDigitos.slice(9, 11)}`
 }
+
+/**
+ * CPF do discente para exibição (D-49): o número só chega a quem pode lê-lo (gestão e orientador).
+ * Para os demais, `cpf_informado` indica que há CPF e a tela mostra "Restrito".
+ */
+export function exibirCpfDiscente(d: {
+  cpf?: string | null
+  cpf_informado?: boolean | null
+}): string {
+  if (d.cpf) return formatarCpf(d.cpf)
+  return d.cpf_informado ? 'Restrito' : '—'
+}

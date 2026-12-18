@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useCrudData } from '@/hooks/use-crud-data'
 import { docentesService } from '@/services/docentes'
+import { ErroDadosPessoais } from '@/services/dados-pessoais'
 import { linhasPesquisaService } from '@/services/linhas-pesquisa'
 import type { Docente, LinhaPesquisa } from '@/types/database'
 import { useAuth } from '@/hooks/use-auth'
@@ -436,8 +437,8 @@ export default function Docentes() {
       }
 
       setIsDialogOpen(false)
-    } catch {
-      toast.error('Erro ao salvar')
+    } catch (e) {
+      toast.error(e instanceof ErroDadosPessoais ? e.message : 'Erro ao salvar')
     } finally {
       setSubmitting(false)
     }

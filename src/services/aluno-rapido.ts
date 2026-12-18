@@ -63,7 +63,6 @@ export async function cadastrarAlunoRapido(
     .insert([
       {
         nome,
-        cpf: '',
         data_ingresso: '',
         status: 'em_andamento',
         tipo_curso: dados.tipoCurso || '',

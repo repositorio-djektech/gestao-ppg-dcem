@@ -2,6 +2,13 @@ import { supabase } from '@/lib/supabase/client'
 import { createCrudService } from '@/services/crud'
 import type { Docente } from '@/types/database'
 import { ordenarPorNome } from '@/lib/ordenacao'
+import {
+  CAMPOS_PESSOAIS_DOCENTE,
+  gravarDadosDocente,
+  lerDadosDocentes,
+  mesclarDocente,
+  separarDadosPessoais,
+} from '@/services/dados-pessoais'
 
 const baseDocentesService = createCrudService<Docente>({
   table: 'docentes',
@@ -17,9 +24,37 @@ export interface ResultadoExclusaoDocenteCascade {
 
 export const docentesService = {
   ...baseDocentesService,
-  /** Docentes em ordem alfabética em português (ignora acento e maiúscula), P-35. */
+  /**
+   * Docentes em ordem alfabética em português (ignora acento e maiúscula), P-35. CPF, e-mail e
+   * SIAPE vêm da tabela de dados pessoais (D-49): quem não pode lê-los recebe campo vazio.
+   */
   async list(): Promise<Docente[]> {
-    return ordenarPorNome(await baseDocentesService.list())
+    const [docentes, dados] = await Promise.all([baseDocentesService.list(), lerDadosDocentes()])
+    return ordenarPorNome(docentes.map((d) => mesclarDocente(d, dados.get(Number(d.id)))))
+  },
+  async getById(id: number | string): Promise<Docente | null> {
+    const docente = await baseDocentesService.getById(id)
+    if (!docente) return docente
+    const dados = await lerDadosDocentes([id])
+    return mesclarDocente(docente, dados.get(Number(id)))
+  },
+  /** Grava o docente e, em separado, CPF, e-mail e SIAPE na tabela de dados pessoais. */
+  async create(item: Partial<Docente>): Promise<Docente> {
+    const { base, pessoal } = separarDadosPessoais(item, CAMPOS_PESSOAIS_DOCENTE)
+    const criado = await baseDocentesService.create(base)
+    if (pessoal) await gravarDadosDocente(criado.id, pessoal)
+    const dados = await lerDadosDocentes([criado.id])
+    return mesclarDocente(criado, dados.get(Number(criado.id)))
+  },
+  async update(id: number | string, item: Partial<Docente>): Promise<Docente> {
+    const { base, pessoal } = separarDadosPessoais(item, CAMPOS_PESSOAIS_DOCENTE)
+    const atualizado =
+      Object.keys(base).length > 0
+        ? await baseDocentesService.update(id, base)
+        : await baseDocentesService.getById(id)
+    if (pessoal) await gravarDadosDocente(id, pessoal)
+    const dados = await lerDadosDocentes([id])
+    return mesclarDocente(atualizado as Docente, dados.get(Number(id)))
   },
   /**
    * Exclui um docente em cascata via Edge Function `admin-usuarios`:

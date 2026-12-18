@@ -28,6 +28,21 @@ import type {
 } from '@/types/database'
 
 describe('Regras de Lacunas - Etapa 1', () => {
+  describe('discente_sem_cpf usa o indicador aberto (D-49)', () => {
+    const regra = REGRAS_DISCENTES.find((r) => r.id === 'discente_sem_cpf')!
+    const base = { id: 1, nome: 'Aluno Ficticio' } as Discente
+
+    it('sem acesso ao número, cpf_informado decide a lacuna', () => {
+      expect(regra.avaliar({ ...base, cpf: '', cpf_informado: true }).temLacuna).toBe(false)
+      expect(regra.avaliar({ ...base, cpf: '', cpf_informado: false }).temLacuna).toBe(true)
+    })
+
+    it('sem o indicador (dado antigo), cai no CPF preenchido', () => {
+      expect(regra.avaliar({ ...base, cpf: '12345678901' }).temLacuna).toBe(false)
+      expect(regra.avaliar({ ...base, cpf: '' }).temLacuna).toBe(true)
+    })
+  })
+
   describe('Regras de Docentes', () => {
     const docenteCompleto: Docente = {
       id: 4,

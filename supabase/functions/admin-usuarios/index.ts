@@ -41,6 +41,34 @@ type AdminUsuariosPayload =
   | SignupDocentePayload
   | ResolverCpfPayload
 
+type DocenteComCpf = { id: number; nome: string; cpf: string | null }
+
+/**
+ * Docentes com o CPF, lido da tabela de dados pessoais (D-49). Usa a chave de serviço, que não
+ * passa pela RLS: a função só compara o CPF informado e nunca devolve o número ao chamador.
+ */
+async function listarDocentesComCpf(
+  client: any,
+): Promise<{ data: DocenteComCpf[] | null; error: { message: string } | null }> {
+  const { data: docentes, error } = await client.from('docentes').select('id, nome')
+  if (error) return { data: null, error }
+  const { data: dados, error: erroDados } = await client
+    .from('docentes_dados_pessoais')
+    .select('docente_id, cpf')
+  if (erroDados) return { data: null, error: erroDados }
+  const cpfPorDocente = new Map<number, string | null>(
+    (dados || []).map((l: { docente_id: number; cpf: string | null }) => [l.docente_id, l.cpf]),
+  )
+  return {
+    data: (docentes || []).map((d: { id: number; nome: string }) => ({
+      id: d.id,
+      nome: d.nome,
+      cpf: cpfPorDocente.get(d.id) ?? null,
+    })),
+    error: null,
+  }
+}
+
 Deno.serve(async (req: Request) => {
   // Trata preflight CORS
   if (req.method === 'OPTIONS') {
@@ -99,9 +127,7 @@ Deno.serve(async (req: Request) => {
       }
 
       // 1. Procurar docente correspondente pelo CPF na tabela docentes
-      const { data: listaDocentes, error: docError } = await adminClient
-        .from('docentes')
-        .select('id, nome, cpf')
+      const { data: listaDocentes, error: docError } = await listarDocentesComCpf(adminClient)
 
       if (docError) {
         console.error('[resolver-cpf] Erro ao consultar tabela docentes:', docError)
@@ -239,9 +265,7 @@ Deno.serve(async (req: Request) => {
 
       // Confrontar CPF no servidor contra a tabela public.docentes (normalizando apenas dígitos)
       // Buscar todos os docentes com CPF não nulo
-      const { data: listaDocentes, error: docError } = await adminClient
-        .from('docentes')
-        .select('id, nome, cpf')
+      const { data: listaDocentes, error: docError } = await listarDocentesComCpf(adminClient)
 
       if (docError) {
         console.error('[signup-docente] Erro ao consultar tabela docentes:', docError)
@@ -612,6 +636,14 @@ Deno.serve(async (req: Request) => {
         await adminClient.from('profiles').delete().eq('id', targetProfile.id)
       }
 
+      // CPF só em forma mascarada no log (D-49): lido da tabela de dados pessoais, antes da exclusão
+      const { data: dadosDocente } = await adminClient
+        .from('docentes_dados_pessoais')
+        .select('cpf')
+        .eq('docente_id', targetDocenteId)
+        .maybeSingle()
+      const cpfDocente = String(dadosDocente?.cpf || '').replace(/\D/g, '')
+
       // 4. Excluir o registro de docentes
       const { error: deleteDocenteErr } = await adminClient
         .from('docentes')
@@ -639,7 +671,10 @@ Deno.serve(async (req: Request) => {
         entidade_id: String(targetDocenteId),
         detalhes: {
           docente_nome: targetDocente.nome,
-          docente_cpf: targetDocente.cpf,
+          docente_cpf_mascarado:
+            cpfDocente.length === 11
+              ? `${cpfDocente.slice(0, 3)}.***.***-${cpfDocente.slice(9)}`
+              : null,
           teve_usuario_vinculado: Boolean(linkedUserId),
           usuario_id_vinculado: linkedUserId,
           usuario_email_vinculado: targetProfile?.email || null,

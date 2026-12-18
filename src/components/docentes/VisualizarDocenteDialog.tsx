@@ -58,6 +58,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { supabase } from '@/lib/supabase/client'
+import { lerDadosDocentes, mesclarDocente } from '@/services/dados-pessoais'
+import { docentesService } from '@/services/docentes'
 import type {
   Docente,
   Publicacao,
@@ -339,7 +341,13 @@ export function VisualizarDocenteDialog({
             docenteCorresponde(imp.titulo, termosNome),
         )
 
-        const docFinal = (resDocente.data as Docente) || docente
+        // D-49: CPF, e-mail e SIAPE vêm da tabela de dados pessoais; quem não lê recebe vazio.
+        const dadosPessoais = await lerDadosDocentes([docente.id]).catch(() => null)
+        if (!ativo) return
+        const docenteLido = (resDocente.data as Docente) || docente
+        const docFinal: Docente = dadosPessoais
+          ? mesclarDocente(docenteLido, dadosPessoais.get(Number(docente.id)))
+          : docenteLido
         setDados({
           docente: docFinal,
           publicacoes: publicacoesFiltradas,
@@ -535,13 +543,8 @@ export function VisualizarDocenteDialog({
           : null,
       }
 
-      const { data, error } = await (supabase.from('docentes') as any)
-        .update(payload)
-        .eq('id', doc.id)
-        .select()
-        .single()
-
-      if (error) throw error
+      // O serviço grava o docente e, em separado, CPF, e-mail e SIAPE (D-49).
+      const data = await docentesService.update(doc.id, payload)
 
       const docAtualizado: Docente = (data as Docente) || { ...doc, ...payload }
       setDados((prev) => ({

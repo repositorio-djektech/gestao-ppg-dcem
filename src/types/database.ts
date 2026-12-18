@@ -143,7 +143,10 @@ export type Patente = {
 export type Discente = {
   id: number
   nome: string
+  /** Vem da tabela de dados pessoais (D-49); vazio para quem não pode lê-lo. */
   cpf: string
+  /** Indicador aberto de que há CPF cadastrado (mantido por gatilho no banco). */
+  cpf_informado?: boolean
   data_ingresso: string
   status: 'em_andamento' | 'titulado' | 'desligado'
   data_conclusao?: string | null

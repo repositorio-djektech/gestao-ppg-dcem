@@ -49,7 +49,7 @@ import {
 } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import type { Discente, Docente, ProjetoPesquisa } from '@/types/database'
-import { formatarCpf } from '@/lib/utils'
+import { exibirCpfDiscente, formatarCpf } from '@/lib/utils'
 import { normalizarNomePessoa } from '@/lib/normalizacao'
 import { DocenteNome } from '@/components/docentes/DocenteNome'
 import { VisualizarDiscenteDialog } from '@/components/discentes/VisualizarDiscenteDialog'
@@ -455,7 +455,7 @@ export default function Discentes() {
           d.cpf ? (
             <span className="font-mono text-xs whitespace-nowrap">{formatarCpf(d.cpf)}</span>
           ) : (
-            <span className="text-slate-400">—</span>
+            <span className="text-slate-400">{exibirCpfDiscente(d)}</span>
           ),
       },
       {

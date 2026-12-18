@@ -3,7 +3,7 @@ import { exibirMesAno } from '@/lib/datas/mes-ano'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Printer, AlertCircle, RefreshCw } from 'lucide-react'
-import { formatarCpf } from '@/lib/utils'
+import { exibirCpfDiscente } from '@/lib/utils'
 import { useAuth } from '@/hooks/use-auth'
 import { supabase } from '@/lib/supabase/client'
 import { publicacoesDocentesService } from '@/services/publicacoes-docentes'
@@ -97,7 +97,7 @@ export default function PrintView() {
       service: discentesService,
       columns: [
         { key: 'nome', label: 'Nome' },
-        { key: 'cpf', label: 'CPF', render: (d) => (d.cpf ? formatarCpf(d.cpf) : '—') },
+        { key: 'cpf', label: 'CPF', render: (d) => exibirCpfDiscente(d) },
         {
           key: 'data_ingresso',
           label: 'Ingresso (mês/ano)',

@@ -46,7 +46,6 @@ import type { ObterRelatorioLacunasOpcoes } from '@/services/lacunas'
 import { useAuth } from '@/hooks/use-auth'
 import { toTitleCase } from '@/lib/titleCase'
 import { imprimirRelatorioLacunasViaIframe } from '@/lib/lacunas/imprimirLacunasIframe'
-import { supabase } from '@/lib/supabase/client'
 import { docentesService } from '@/services/docentes'
 import { discentesService } from '@/services/discentes'
 import { CrudFormDialog } from '@/components/crud/CrudFormDialog'
@@ -57,7 +56,7 @@ import {
 } from '@/components/docentes/VincularOpenAlexDialog'
 import type { OpenAlexAutorCandidato } from '@/lib/openalex/buscar'
 import type { ScopusAutorCandidato } from '@/services/scopus'
-import type { Docente, Discente } from '@/types/database'
+import type { Docente } from '@/types/database'
 import type {
   RelatorioLacunasResposta,
   ResumoRegraLacuna,
@@ -410,18 +409,15 @@ export default function Lacunas({
     setCarregandoCorrecaoId(item.idRegistro)
     try {
       if (item.tabela === 'docentes') {
-        const { data: doc, error } = await supabase
-          .from('docentes')
-          .select('*')
-          .eq('id', item.idRegistro)
-          .single()
+        // O serviço junta CPF, e-mail e SIAPE da tabela de dados pessoais (D-49).
+        const doc = await docentesService.getById(item.idRegistro).catch(() => null)
 
-        if (error || !doc) {
+        if (!doc) {
           toast.error('Não foi possível carregar os dados do docente para correção.')
           return
         }
 
-        const docenteData = doc as Docente
+        const docenteData = doc
 
         // Se a lacuna for de linhas de pesquisa (R4), direciona para Docentes
         if (item.regraId === 'docente_permanente_sem_linha_pesquisa') {
@@ -471,18 +467,15 @@ export default function Lacunas({
         }
       } else if (item.tabela === 'discentes') {
         // Discentes: carregar dados do discente e abrir CrudFormDialog
-        const { data: disc, error } = await supabase
-          .from('discentes')
-          .select('*')
-          .eq('id', item.idRegistro)
-          .single()
+        // O serviço junta o CPF da tabela de dados pessoais (D-49); sem permissão, vem vazio.
+        const disc = await discentesService.getById(item.idRegistro).catch(() => null)
 
-        if (error || !disc) {
+        if (!disc) {
           toast.error('Não foi possível carregar os dados do discente para correção.')
           return
         }
 
-        const discenteData = disc as Discente
+        const discenteData = disc
         setDiscenteEditandoId(discenteData.id)
         setFormDiscente({
           nome: discenteData.nome || '',

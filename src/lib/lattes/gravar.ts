@@ -1247,7 +1247,6 @@ export async function resolverOuCriarDiscente(
 
   const novoPayload = {
     nome: nomeLimpo,
-    cpf: '',
     data_ingresso: extras.dataIngresso ? mesAnoDoLattes(extras.dataIngresso) : '',
     status: prep?.status ?? 'em_andamento',
     ano_conclusao: prep?.ano_conclusao ?? '',

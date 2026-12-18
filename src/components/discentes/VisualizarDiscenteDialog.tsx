@@ -26,7 +26,7 @@ import {
 import { supabase } from '@/lib/supabase/client'
 import type { Discente, Docente, ProjetoPesquisa, Orientacao } from '@/types/database'
 import { normalizarNomePessoa } from '@/lib/normalizacao'
-import { formatarCpf } from '@/lib/utils'
+import { exibirCpfDiscente } from '@/lib/utils'
 import {
   statusEfetivoDiscente,
   rotuloStatusDiscente,
@@ -170,9 +170,7 @@ export function VisualizarDiscenteDialog({
             </div>
             <div className="flex flex-col gap-0.5 break-words">
               <span className="text-slate-500 font-medium block">CPF:</span>
-              <span className="text-slate-800 font-mono">
-                {discente.cpf ? formatarCpf(discente.cpf) : '—'}
-              </span>
+              <span className="text-slate-800 font-mono">{exibirCpfDiscente(discente)}</span>
             </div>
             <div className="flex flex-col gap-0.5 break-words">
               <span className="text-slate-500 font-medium block">Status no Programa:</span>

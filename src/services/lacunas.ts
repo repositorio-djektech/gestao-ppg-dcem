@@ -103,7 +103,7 @@ export async function obterRelatorioLacunas(
       supabase
         .from('discentes')
         .select(
-          'id, nome, cpf, data_ingresso, ano_conclusao, tipo_curso, status, link_lattes, link_comprovacao, observacoes, docente_orientador_id, projeto_id',
+          'id, nome, cpf_informado, data_ingresso, ano_conclusao, tipo_curso, status, link_lattes, link_comprovacao, observacoes, docente_orientador_id, projeto_id',
         )
         .order('nome', { ascending: true }),
       supabase
