@@ -1,21 +1,12 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
-import { supabase } from '@/lib/supabase/client'
 import { usuariosService } from '@/services/usuarios'
 import { formatarCpf } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -46,8 +37,6 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [mode, setMode] = useState<'login' | 'register'>('login')
-  const [resetOpen, setResetOpen] = useState(false)
-  const [resetEmail, setResetEmail] = useState('')
 
   const handleCpfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // Permite apenas números (bloqueia letras e caracteres especiais no input)
@@ -175,19 +164,6 @@ export default function Login() {
         setError(mensagem)
         setLoading(false)
       }
-    }
-  }
-
-  const handleReset = async () => {
-    const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
-      redirectTo: `${window.location.origin}/`,
-    })
-    if (error) {
-      toast.error('Erro ao enviar email de recuperação')
-    } else {
-      toast.success('Email de recuperação enviado!')
-      setResetOpen(false)
-      setResetEmail('')
     }
   }
 
@@ -383,13 +359,12 @@ export default function Login() {
 
             {mode === 'login' && (
               <div className="mt-4 flex flex-col items-center gap-1.5 text-center">
-                <button
-                  type="button"
-                  onClick={() => setResetOpen(true)}
+                <Link
+                  to="/esqueci-senha"
                   className="text-xs text-primary transition-colors hover:underline focus:outline-none"
                 >
                   Esqueceu a senha?
-                </button>
+                </Link>
                 {docentesLiberados && (
                   <button
                     type="button"
@@ -423,34 +398,6 @@ export default function Login() {
           </CardContent>
         </Card>
       </div>
-
-      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="text-primary font-bold">Recuperar Senha</DialogTitle>
-            <DialogDescription>
-              Informe seu email para receber as instruções de recuperação.
-            </DialogDescription>
-          </DialogHeader>
-          <Input
-            type="email"
-            placeholder="Digite o e-mail cadastrado no sistema..."
-            value={resetEmail}
-            onChange={(e) => setResetEmail(e.target.value)}
-            className="bg-white border-slate-300/80 shadow-xs placeholder:text-slate-400 focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary/40 focus-visible:shadow-sm transition-all"
-          />
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setResetOpen(false)}
-              className="bg-white hover:bg-slate-50"
-            >
-              Cancelar
-            </Button>
-            <Button onClick={handleReset}>Enviar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Prompt PWA também disponível na tela de Login */}
       <PwaInstallPrompt />

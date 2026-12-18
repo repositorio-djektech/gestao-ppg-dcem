@@ -11,6 +11,8 @@ export type Profile = {
   docente_id?: number | null
   /** Rótulo de coordenação (H-32): o adjunto tem o papel coordenador. */
   cargo?: 'coordenador_adjunto' | null
+  /** Senha provisória gerada pela coordenação (D-48): preenchida = troca obrigatória. */
+  senha_provisoria_em?: string | null
 }
 
 export type Docente = {

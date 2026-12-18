@@ -54,3 +54,14 @@ describe('Login com o acesso dos docentes fechado (D-47)', () => {
     expect(screen.getByTestId('aviso-login-docentes-fechado')).not.toBeNull()
   })
 })
+
+describe('Login: "Esqueceu a senha?" (D-48)', () => {
+  it('é um link para a tela de pedido, não mais a recuperação por e-mail', () => {
+    estado.liberado = true
+    estado.mensagem = null
+    montar()
+    const link = screen.getByRole('link', { name: 'Esqueceu a senha?' }) as HTMLAnchorElement
+    expect(link.getAttribute('href')).toBe('/esqueci-senha')
+    expect(screen.queryByText('Recuperar Senha')).toBeNull()
+  })
+})

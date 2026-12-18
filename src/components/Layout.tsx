@@ -6,9 +6,13 @@ import { AppHeader } from './AppHeader'
 import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt'
 import { Loader2, TriangleAlert } from 'lucide-react'
 import { useLoginDocentes } from '@/hooks/use-login-docentes'
+import { trocaDeSenhaObrigatoria } from '@/lib/senha-provisoria/regras'
+
+/** Rota da troca de senha: a única liberada enquanto a senha for provisória (D-48). */
+export const ROTA_TROCAR_SENHA = '/trocar-senha'
 
 export function Layout() {
-  const { session, loading, role } = useAuth()
+  const { session, loading, role, profile } = useAuth()
   const { avisoFechamento, rotuloFechamento } = useLoginDocentes()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(() => {
@@ -32,6 +36,12 @@ export function Layout() {
 
   if (session && location.pathname === '/login') {
     return <Navigate to="/" replace />
+  }
+
+  // Senha provisória (D-48): até trocar, só a tela de troca abre. O banco também recusa escrita
+  // (papel `senha_pendente`); a leitura segue a política atual das tabelas.
+  if (session && trocaDeSenhaObrigatoria(profile) && location.pathname !== ROTA_TROCAR_SENHA) {
+    return <Navigate to={ROTA_TROCAR_SENHA} replace />
   }
 
   if (!session) {

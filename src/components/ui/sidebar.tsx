@@ -9,6 +9,8 @@ interface Links {
   label: string
   href: string
   icon: React.JSX.Element | React.ReactNode
+  /** Contador opcional ao lado do rótulo (ex.: pedidos pendentes). */
+  badge?: number
 }
 
 interface SidebarContextProps {
@@ -205,6 +207,15 @@ export const SidebarLink = ({
       >
         {link.label}
       </motion.span>
+      {open && link.badge ? (
+        <span
+          data-testid="sidebar-badge"
+          className="ml-auto min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-center text-[10px] font-semibold leading-none text-primary-foreground"
+          aria-label={`${link.badge} pendente${link.badge > 1 ? 's' : ''}`}
+        >
+          {link.badge > 99 ? '99+' : link.badge}
+        </span>
+      ) : null}
     </Link>
   )
 }

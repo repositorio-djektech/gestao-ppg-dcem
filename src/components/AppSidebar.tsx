@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { cn } from '@/lib/utils'
 import { rotuloDoPapel } from '@/lib/usuarios/cargo'
+import { usePedidosSenhaAbertos } from '@/hooks/use-pedidos-senha'
 import {
   Accessibility,
   LayoutDashboard,
@@ -51,6 +52,7 @@ import {
   ClipboardPen,
   Landmark,
   User,
+  KeyRound,
 } from 'lucide-react'
 
 export const PAGE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -65,6 +67,7 @@ export const PAGE_ICONS: Record<string, React.ComponentType<{ className?: string
   '/egressos': UserCheck,
   '/usuarios': UserCog,
   '/configuracoes': Settings,
+  '/pedidos-senha': KeyRound,
   '/orientacoes': BookUser,
   '/iniciacao-cientifica': FlaskConical,
   '/disciplinas': Library,
@@ -123,6 +126,7 @@ interface NavSection {
     label: string
     href: string
     icon: React.ReactNode
+    badge?: number
   }[]
 }
 
@@ -278,6 +282,7 @@ function SidebarContentWithSections({ onNavigate }: SidebarContentProps = {}) {
 
   // Apenas 'suporte' e 'coordenador' têm acesso ao módulo administrativo de Gestão de Usuários
   const podeAcessarUsuarios = isSuporte || isCoordenador
+  const pedidosSenhaAbertos = usePedidosSenhaAbertos(podeAcessarUsuarios)
 
   // Clona as seções injetando condicionalmente a seção/item de Usuários no grupo Pessoas
   const visibleSections = navSections.map((section) => {
@@ -290,6 +295,12 @@ function SidebarContentWithSections({ onNavigate }: SidebarContentProps = {}) {
             label: 'Usuários',
             href: '/usuarios',
             icon: <UserCog className="h-5 w-5 shrink-0" />,
+          },
+          {
+            label: 'Pedidos de senha',
+            href: '/pedidos-senha',
+            icon: <KeyRound className="h-5 w-5 shrink-0" />,
+            badge: pedidosSenhaAbertos,
           },
         ],
       }
@@ -443,6 +454,23 @@ function SidebarContentWithSections({ onNavigate }: SidebarContentProps = {}) {
                 )}
               </div>
             )}
+          </button>
+
+          {/* Trocar a minha senha (D-48) */}
+          <button
+            type="button"
+            onClick={() => {
+              navigate('/trocar-senha')
+              if (onNavigate) onNavigate()
+            }}
+            className={cn(
+              'p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-neutral-300 dark:hover:text-white dark:hover:bg-neutral-800 transition-colors cursor-pointer shrink-0 flex items-center justify-center',
+              !open && 'w-7 h-7 !p-0',
+            )}
+            title="Trocar a minha senha"
+            aria-label="Trocar a minha senha"
+          >
+            <KeyRound className="h-4 w-4 shrink-0" />
           </button>
 
           {/* Botão de SAIR: apenas ícone LogOut alinhado à direita na mesma linha */}

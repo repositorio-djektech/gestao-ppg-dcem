@@ -33,6 +33,9 @@ import DesempenhoDocentes from '@/pages/DesempenhoDocentes'
 import PoliticasAfirmativas from '@/pages/PoliticasAfirmativas'
 import Usuarios from '@/pages/Usuarios'
 import Configuracoes from '@/pages/Configuracoes'
+import EsqueciSenha from '@/pages/EsqueciSenha'
+import TrocarSenha from '@/pages/TrocarSenha'
+import PedidosSenha from '@/pages/PedidosSenha'
 import PrintView from '@/pages/PrintView'
 import NotFound from '@/pages/NotFound'
 import { useAuth } from '@/hooks/use-auth'
@@ -79,6 +82,25 @@ function ConfiguracoesRouteGuard() {
   return <Configuracoes />
 }
 
+/** Pedidos de senha (D-48): apenas 'suporte' e 'coordenador'. */
+function PedidosSenhaRouteGuard() {
+  const { isSuporte, isCoordenador, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-8 text-slate-500">
+        Carregando permissões...
+      </div>
+    )
+  }
+
+  if (!isSuporte && !isCoordenador) {
+    return <Navigate to="/" replace />
+  }
+
+  return <PedidosSenha />
+}
+
 const App = () => {
   return (
     <BrowserRouter>
@@ -91,10 +113,13 @@ const App = () => {
               <Sonner position="top-right" />
               <Routes>
                 <Route path="/login" element={<Login />} />
+                <Route path="/esqueci-senha" element={<EsqueciSenha />} />
                 <Route element={<Layout />}>
                   <Route path="/" element={<Dashboard />} />
                   <Route path="/usuarios" element={<UsuariosRouteGuard />} />
                   <Route path="/configuracoes" element={<ConfiguracoesRouteGuard />} />
+                  <Route path="/pedidos-senha" element={<PedidosSenhaRouteGuard />} />
+                  <Route path="/trocar-senha" element={<TrocarSenha />} />
                   <Route path="/lacunas" element={<Lacunas />} />
                   <Route path="/reconducao" element={<Reconducao />} />
                   <Route path="/indicadores" element={<Indicadores />} />
