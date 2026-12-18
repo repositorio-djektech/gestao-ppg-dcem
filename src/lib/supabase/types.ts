@@ -12,7 +12,7 @@ export type Database = {
       discentes: {
         Row: {
           ano_conclusao: string | null
-          cpf: string
+          cpf_informado: boolean
           data_conclusao: string | null
           created_at: string
           data_ingresso: string
@@ -30,7 +30,7 @@ export type Database = {
         Insert: {
           ano_conclusao?: string | null
           data_conclusao?: string | null
-          cpf?: string
+          cpf_informado?: boolean
           created_at?: string
           data_ingresso?: string
           docente_orientador_id?: number | null
@@ -47,7 +47,7 @@ export type Database = {
         Update: {
           ano_conclusao?: string | null
           data_conclusao?: string | null
-          cpf?: string
+          cpf_informado?: boolean
           created_at?: string
           data_ingresso?: string
           docente_orientador_id?: number | null
@@ -167,9 +167,7 @@ export type Database = {
           programas_permanente: number
           bolsa_cnpq: string
           categoria: string | null
-          cpf: string | null
           created_at: string
-          email: string | null
           id: number
           id_lattes: string | null
           indice_h: number
@@ -180,7 +178,6 @@ export type Database = {
           openalex_id: string | null
           orc_id: string | null
           scopus_id: string
-          siape: string | null
           status: boolean
         }
         Insert: {
@@ -188,9 +185,7 @@ export type Database = {
           programas_permanente?: number
           bolsa_cnpq?: string
           categoria?: string | null
-          cpf?: string | null
           created_at?: string
-          email?: string | null
           id?: number
           id_lattes?: string | null
           indice_h?: number
@@ -201,7 +196,6 @@ export type Database = {
           openalex_id?: string | null
           orc_id?: string | null
           scopus_id?: string
-          siape?: string | null
           status?: boolean
         }
         Update: {
@@ -209,9 +203,7 @@ export type Database = {
           programas_permanente?: number
           bolsa_cnpq?: string
           categoria?: string | null
-          cpf?: string | null
           created_at?: string
-          email?: string | null
           id?: number
           id_lattes?: string | null
           indice_h?: number
@@ -222,7 +214,6 @@ export type Database = {
           openalex_id?: string | null
           orc_id?: string | null
           scopus_id?: string
-          siape?: string | null
           status?: boolean
         }
         Relationships: []
