@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useCrudData } from '@/hooks/use-crud-data'
 import { docentesService } from '@/services/docentes'
-import { ErroDadosPessoais } from '@/services/dados-pessoais'
+import { ErroDadosPessoais, camposPessoaisAlterados } from '@/services/dados-pessoais'
 import { linhasPesquisaService } from '@/services/linhas-pesquisa'
 import type { Docente, LinhaPesquisa } from '@/types/database'
 import { useAuth } from '@/hooks/use-auth'
@@ -385,11 +385,13 @@ export default function Docentes() {
           acao: 'editar',
           entidade: 'docentes',
           entidade_id: editingId,
+          // D-49: o log guarda só quais dados pessoais mudaram, nunca os valores.
           detalhes: {
             nome: payload.nome,
-            cpf: payload.cpf,
-            siape: payload.siape,
-            email: payload.email,
+            campos_pessoais_alterados: camposPessoaisAlterados(
+              docentes.find((d) => String(d.id) === String(editingId)),
+              payload,
+            ),
           },
         })
       } else {
@@ -401,9 +403,7 @@ export default function Docentes() {
           entidade: 'docentes',
           detalhes: {
             nome: payload.nome,
-            cpf: payload.cpf,
-            siape: payload.siape,
-            email: payload.email,
+            campos_pessoais_informados: camposPessoaisAlterados(null, payload),
           },
         })
       }

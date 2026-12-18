@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { criarClienteFake } from '@/test/fake-supabase'
 import {
   CAMPOS_PESSOAIS_DOCENTE,
+  camposPessoaisAlterados,
   CAMPOS_PESSOAIS_DISCENTE,
   ErroDadosPessoais,
   gravarDadosDiscente,
@@ -40,6 +41,30 @@ describe('Dados pessoais em tabelas próprias (D-49, H-38)', () => {
         CAMPOS_PESSOAIS_DOCENTE,
       )
       expect(pessoal).toEqual({ email: 'b@teste.invalid' })
+    })
+  })
+
+  describe('camposPessoaisAlterados (log sem valores)', () => {
+    const antes = { cpf: '11111111111', email: 'a@teste.invalid', siape: '100', nome: 'X' }
+
+    it('lista só os campos que mudaram e ignora diferenças de formatação', () => {
+      expect(
+        camposPessoaisAlterados(antes, {
+          cpf: '111.111.111-11',
+          email: 'novo@teste.invalid',
+          siape: '100',
+        }),
+      ).toEqual(['email'])
+    })
+
+    it('não devolve nada quando nada pessoal mudou', () => {
+      expect(camposPessoaisAlterados(antes, { ...antes, nome: 'Y' })).toEqual([])
+    })
+
+    it('em cadastro novo, devolve os campos preenchidos e nunca os valores', () => {
+      const r = camposPessoaisAlterados(null, { cpf: '22222222222', email: '', siape: '5' })
+      expect(r).toEqual(['cpf', 'siape'])
+      expect(JSON.stringify(r)).not.toContain('2222')
     })
   })
 

@@ -28,6 +28,21 @@ function normalizar(campo: string, valor: unknown): string | null {
 }
 
 /**
+ * Nomes dos campos pessoais que mudaram entre `antes` e `depois`, para o log de auditoria: o log
+ * guarda só QUAIS campos mudaram, nunca os valores (D-49). Sem `antes` (cadastro novo), devolve os
+ * campos preenchidos.
+ */
+export function camposPessoaisAlterados(
+  antes: Record<string, any> | null | undefined,
+  depois: Record<string, any>,
+  campos: readonly string[] = CAMPOS_PESSOAIS_DOCENTE,
+): string[] {
+  return campos.filter(
+    (campo) => normalizar(campo, antes?.[campo]) !== normalizar(campo, depois[campo]),
+  )
+}
+
+/**
  * Separa do item os campos pessoais. `base` segue para a tabela aberta; `pessoal` (ou null, se o
  * item não trouxe nenhum desses campos) vai para a tabela de dados pessoais.
  */
