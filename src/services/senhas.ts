@@ -55,11 +55,13 @@ export async function contarPedidosSenhaAbertos(): Promise<number> {
   return count ?? 0
 }
 
+// A tabela tem duas chaves para profiles (user_id e encerrado_por, as duas para profiles.user_id):
+// a dica precisa ser o nome da constraint, senão o PostgREST responde 300 (relação ambígua).
 export async function listarPedidosSenha(): Promise<PedidoSenha[]> {
   const { data, error } = await (supabase as any)
     .from('pedidos_reset_senha')
     .select(
-      'id, user_id, status, created_at, encerrado_em, profile:profiles!user_id(user_id, name, email, role, docente_id)',
+      'id, user_id, status, created_at, encerrado_em, profile:profiles!pedidos_reset_senha_user_id_fkey(user_id, name, email, role, docente_id)',
     )
     .order('created_at', { ascending: false })
     .limit(200)

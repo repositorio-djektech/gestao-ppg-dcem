@@ -21,6 +21,7 @@ import {
   contarPedidosSenhaAbertos,
   dispensarPedidoSenha,
   gerarSenhaProvisoria,
+  listarPedidosSenha,
   solicitarResetSenha,
   trocarSenha,
 } from './senhas'
@@ -43,6 +44,24 @@ describe('solicitarResetSenha', () => {
       error: { message: 'detalhe interno do banco' },
     })
     await expect(solicitarResetSenha('x@y.z')).rejects.toThrow(/Não foi possível enviar o pedido/)
+  })
+})
+
+describe('listarPedidosSenha', () => {
+  it('liga o perfil pelo nome da constraint (a tabela tem duas chaves para profiles)', async () => {
+    const limit = vi.fn().mockResolvedValue({ data: [], error: null })
+    const select = vi.fn(() => ({ order: () => ({ limit }) }))
+    mock.from.mockReturnValue({ select })
+    await listarPedidosSenha()
+    const colunas = (select.mock.calls as unknown as string[][])[0][0]
+    expect(colunas).toContain('profiles!pedidos_reset_senha_user_id_fkey(')
+    expect(colunas).not.toContain('profiles!user_id')
+  })
+
+  it('traduz o erro do banco em mensagem para a tela', async () => {
+    const limit = vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST201' } })
+    mock.from.mockReturnValue({ select: () => ({ order: () => ({ limit }) }) })
+    await expect(listarPedidosSenha()).rejects.toThrow(/carregar os pedidos/i)
   })
 })
 
