@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
   podeCriarNaTabela,
   podeEditarRegistro,
@@ -8,6 +10,7 @@ import {
   podeAlterarOrientadorPrincipal,
   podeEditarTextoItem13,
   podeVerDadosPessoaisDocente,
+  podeCriarUsuarios,
 } from './permissoes'
 
 describe('Serviço de Permissões por Linha e Tabela (permissoes.ts)', () => {
@@ -490,6 +493,29 @@ describe('Serviço de Permissões por Linha e Tabela (permissoes.ts)', () => {
       for (const role of ['docente', 'capes', null, undefined] as const) {
         expect(podeAlterarOrientadorPrincipal(role)).toBe(false)
       }
+    })
+  })
+
+  describe('D-53 — podeCriarUsuarios (botão Novo Usuário)', () => {
+    it('suporte e coordenador criam usuários (o adjunto tem o papel coordenador)', () => {
+      expect(podeCriarUsuarios('suporte')).toBe(true)
+      expect(podeCriarUsuarios('coordenador')).toBe(true)
+    })
+
+    it('auxiliar, docente, capes e sem papel não criam', () => {
+      for (const role of ['auxiliar', 'docente', 'capes', null, undefined] as const) {
+        expect(podeCriarUsuarios(role)).toBe(false)
+      }
+    })
+
+    it('a Edge Function admin-usuarios aceita a criação por suporte e coordenador, e só isso', () => {
+      const fonte = readFileSync(
+        resolve(__dirname, '../../supabase/functions/admin-usuarios/index.ts'),
+        'utf8',
+      )
+      expect(fonte).toMatch(/payload\.acao === 'criar'\) \{\s*if \(!isSuporte && !isCoordenador\)/)
+      // exclusão de usuário segue só do suporte
+      expect(fonte).toContain('Apenas usuários com papel Suporte podem gerenciar contas no Auth.')
     })
   })
 

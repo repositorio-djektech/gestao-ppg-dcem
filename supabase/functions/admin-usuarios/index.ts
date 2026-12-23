@@ -539,7 +539,8 @@ Deno.serve(async (req: Request) => {
     }
 
     // Excluir docente em cascata pode ser executado por suporte ou coordenador (permissões de exclusão de docentes do PPG-DCEM).
-    // Criação e exclusão avulsa de usuários no Auth continuam restritas a 'suporte'.
+    // Criar usuário (D-53) também pode ser feito pelo coordenador; a exclusão avulsa de usuários no Auth
+    // continua restrita a 'suporte'.
     const isSuporte = callerProfile.role === 'suporte'
     const isCoordenador = callerProfile.role === 'coordenador'
 
@@ -550,6 +551,20 @@ Deno.serve(async (req: Request) => {
             sucesso: false,
             mensagem:
               'Permissão negada. Apenas usuários com papel Suporte ou Coordenador podem excluir docentes.',
+          }),
+          {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          },
+        )
+      }
+    } else if (payload.acao === 'criar') {
+      if (!isSuporte && !isCoordenador) {
+        return new Response(
+          JSON.stringify({
+            sucesso: false,
+            mensagem:
+              'Permissão negada. Apenas usuários com papel Suporte ou Coordenador podem criar usuários.',
           }),
           {
             status: 403,

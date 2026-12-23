@@ -178,6 +178,15 @@ export function podeAlterarOrientadorPrincipal(role: Role | null | undefined): b
 }
 
 /**
+ * D-53: quem cria contas de usuário na tela Usuários. Suporte e coordenador (inclusive o adjunto,
+ * D-39); como na troca de papel (D-45), podem dar qualquer um dos 5 papéis. Excluir usuário
+ * continua só do suporte. A Edge Function `admin-usuarios` aplica a mesma regra no servidor.
+ */
+export function podeCriarUsuarios(role: Role | null | undefined): boolean {
+  return role === 'suporte' || role === 'coordenador'
+}
+
+/**
  * D-25: CPF e SIAPE de docente. O papel docente só vê os do próprio registro; suporte, coordenador,
  * auxiliar e capes seguem vendo todos. Sem papel carregado, não mostra. É restrição de interface:
  * a RLS ainda deixa qualquer autenticado ler a tabela (P-20).

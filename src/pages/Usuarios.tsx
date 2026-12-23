@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useAuth } from '@/hooks/use-auth'
+import { podeCriarUsuarios } from '@/services/permissoes'
 import { TablePaginationFooter } from '@/components/crud/TablePaginationFooter'
 import { FrameHorizontalScrollbar } from '@/components/crud/FrameHorizontalScrollbar'
 import {
@@ -387,7 +388,7 @@ export default function Usuarios() {
             <span className="hidden sm:inline">Atualizar</span>
           </Button>
 
-          {isSuporte && (
+          {podeCriarUsuarios(currentRole) && (
             <Button onClick={() => setModalCriarAberto(true)} className="gap-2 shrink-0 h-9 px-4">
               <UserPlus className="h-4 w-4" />
               <span>Novo Usuário</span>
@@ -597,7 +598,7 @@ export default function Usuarios() {
       </div>
 
       {/* ========================================================= */}
-      {/* MODAL 1: CRIAR NOVO USUÁRIO (Apenas Suporte)             */}
+      {/* MODAL 1: CRIAR NOVO USUÁRIO (Suporte e Coordenador)      */}
       {/* ========================================================= */}
       <Dialog open={modalCriarAberto} onOpenChange={setModalCriarAberto}>
         <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
