@@ -254,6 +254,42 @@ export type Database = {
           },
         ]
       }
+      projetos_linhas: {
+        Row: {
+          created_at: string
+          id: number
+          linha_id: number
+          projeto_id: number
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          linha_id: number
+          projeto_id: number
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          linha_id?: number
+          projeto_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'projetos_linhas_projeto_id_fkey'
+            columns: ['projeto_id']
+            isOneToOne: false
+            referencedRelation: 'projetos_pesquisa'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'projetos_linhas_linha_id_fkey'
+            columns: ['linha_id']
+            isOneToOne: false
+            referencedRelation: 'linhas_pesquisa'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       egressos: {
         Row: {
           ano_ingresso: string | null

@@ -375,6 +375,13 @@ export type DocenteLinha = {
   created_at?: string
 }
 
+export type ProjetoLinha = {
+  id: number
+  projeto_id: number
+  linha_id: number
+  created_at?: string
+}
+
 export type PublicacaoDocente = {
   id: number
   publicacao_id: number

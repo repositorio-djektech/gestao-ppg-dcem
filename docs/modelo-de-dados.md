@@ -350,6 +350,7 @@ Bolsistas e voluntários de IC, IT e Iniciação em Extensão.
 
 - `linhas_pesquisa`: `id`, `nome`, `area`, `created_at`
 - `docentes_linhas`: Chave N:N (`id PK`, `docente_id FK`, `linha_id FK`, `created_at`), com constraint única `uq_docentes_linhas`.
+- `projetos_linhas` (D-50, H-39, migração `20261223120000`): N:N projeto–linha (`id PK`, `projeto_id FK`, `linha_id FK`, `created_at`), constraint única `uq_projetos_linhas`, `ON DELETE CASCADE` nos dois lados. RLS: leitura para autenticados; INSERT/DELETE da gestão (`is_admin_staff`) e do docente que coordena o projeto; sem UPDATE. `projetos_pesquisa.linha_pesquisa_id` é **legado** (copiado para a tabela nova, não é mais gravado pela tela). Os demais registros (publicações, patentes, orientações, iniciação, eventos, impacto social e produção técnica) seguem com uma linha em `linha_pesquisa_id`.
 
 ---
 

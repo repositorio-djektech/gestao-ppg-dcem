@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { cn, formatarCpf } from '@/lib/utils'
 import { toTitleCase } from '@/lib/titleCase'
+import { ErroDeValidacao } from '@/lib/erros'
 import { normalizarCamposAno } from '@/lib/datas/ano'
 import { normalizarCamposMesAno } from '@/lib/datas/mes-ano'
 import { CrudFormDialog } from './CrudFormDialog'
@@ -442,8 +443,9 @@ export function CrudPage<T extends { id: number | string }>({
         })
       }
       setIsDialogOpen(false)
-    } catch {
-      toast.error('Erro ao salvar')
+    } catch (err) {
+      // Regra de negócio explica o motivo; qualquer outro erro mantém a mensagem genérica
+      toast.error(err instanceof ErroDeValidacao ? err.message : 'Erro ao salvar')
     } finally {
       setSubmitting(false)
     }
