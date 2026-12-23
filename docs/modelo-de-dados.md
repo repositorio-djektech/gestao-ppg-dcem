@@ -190,7 +190,7 @@ Pesquisadores em pós-doutorado (D-55, H-43, migração `20261223140000`). **Sem
 - `status`: `text` — `'em_andamento'`, `'concluido'`, `'desligado'` (efetivo calculado na leitura)
 - `docente_supervisor_id`: `bigint REFERENCES docentes(id) ON DELETE SET NULL` e `supervisor`: `text` — mesmo formato do orientador de discentes (D-11)
 - `link_lattes`, `link_comprovacao`, `observacoes`, `created_at`
-- RLS: leitura a autenticados; INSERT/UPDATE para equipe ou docente com `docente_supervisor_id` nulo/próprio; DELETE só equipe. Coautoria em publicação usa `publicacoes_coautores_programa.pesquisador_id` (tipo `'pesquisador'`).
+- RLS: leitura a autenticados; INSERT/UPDATE para equipe ou docente com `docente_supervisor_id` nulo/próprio; DELETE só equipe. Coautoria em publicação usa `publicacoes_coautores_programa.pesquisador_id` (tipo `'pesquisador'`), escolhida no seletor de coautoria de Publicações; **não conta** no NP, ATD nem DPTDE1 (só orientando e egresso contam) e "sem coautoria" não a apaga.
 
 #### `orientacoes`
 

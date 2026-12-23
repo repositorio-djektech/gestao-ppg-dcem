@@ -5,6 +5,8 @@ export interface VincularCoautorParams {
   publicacaoId: number
   discenteId?: number | null
   egressoId?: number | null
+  /** D-55: coautoria de pesquisador (pós-doutorado); não conta nos indicadores. */
+  pesquisadorId?: number | null
   tipo: PublicacaoCoautorProgramaTipo
   nomeCitado: string
   grauConfianca?: number
@@ -38,10 +40,11 @@ export const coautoresProgramaService = {
   },
 
   async confirmarCoautor(params: VincularCoautorParams): Promise<PublicacaoCoautorPrograma | null> {
-    // Se for 'sem_coautoria', remove quaisquer outros vínculos da publicação primeiro
+    // Se for 'sem_coautoria', remove os vínculos de orientando/egresso da publicação primeiro.
+    // O pesquisador (D-55) não é do programa para essa conta: seu vínculo é preservado.
     if (params.tipo === 'sem_coautoria') {
-      await tableRef().delete().eq('publicacao_id', params.publicacaoId)
-    } else {
+      await tableRef().delete().eq('publicacao_id', params.publicacaoId).neq('tipo', 'pesquisador')
+    } else if (params.tipo !== 'pesquisador') {
       // Se estamos adicionando orientando/egresso, remove eventual 'sem_coautoria' anterior
       await tableRef().delete().eq('publicacao_id', params.publicacaoId).eq('tipo', 'sem_coautoria')
     }
@@ -51,6 +54,7 @@ export const coautoresProgramaService = {
         publicacao_id: params.publicacaoId,
         discente_id: params.discenteId || null,
         egresso_id: params.egressoId || null,
+        pesquisador_id: params.pesquisadorId || null,
         tipo: params.tipo,
         nome_citado: params.nomeCitado,
         grau_confianca: params.grauConfianca ?? 1.0,
@@ -77,8 +81,8 @@ export const coautoresProgramaService = {
   },
 
   async marcarSemCoautoria(publicacaoId: number, confirmadoPor?: string): Promise<void> {
-    // Remove vínculos existentes
-    await tableRef().delete().eq('publicacao_id', publicacaoId)
+    // Remove vínculos de orientando/egresso (o de pesquisador, D-55, fica)
+    await tableRef().delete().eq('publicacao_id', publicacaoId).neq('tipo', 'pesquisador')
 
     const { error } = await tableRef().insert({
       publicacao_id: publicacaoId,

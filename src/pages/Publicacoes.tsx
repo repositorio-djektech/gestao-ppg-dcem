@@ -4,6 +4,8 @@ import { useCrudData } from '@/hooks/use-crud-data'
 import { publicacoesService } from '@/services/publicacoes'
 import { discentesService } from '@/services/discentes'
 import { egressosService } from '@/services/egressos'
+import { pesquisadoresService } from '@/services/pesquisadores'
+import { separarCoautores } from '@/lib/publicacoes/coautoria-programa'
 import { docentesService } from '@/services/docentes'
 import { urlDoi } from '@/lib/publicacoes/doi'
 import { coautoresProgramaService } from '@/services/coautores-programa'
@@ -21,6 +23,7 @@ import type {
   Publicacao,
   Discente,
   Egresso,
+  Pesquisador,
   Docente,
   PublicacaoDocente,
   PublicacaoCoautorPrograma,
@@ -256,6 +259,7 @@ export default function Publicacoes() {
   // Discentes e Egressos para coautoria
   const [discentesLista, setDiscentesLista] = useState<Discente[]>([])
   const [egressosLista, setEgressosLista] = useState<Egresso[]>([])
+  const [pesquisadoresLista, setPesquisadoresLista] = useState<Pesquisador[]>([])
   const [docentesLista, setDocentesLista] = useState<Docente[]>([])
   const [todosCoautores, setTodosCoautores] = useState<PublicacaoCoautorPrograma[]>([])
   const [todasPubsDocentes, setTodasPubsDocentes] = useState<PublicacaoDocente[]>([])
@@ -273,14 +277,17 @@ export default function Publicacoes() {
 
   const carregarRelacionados = async () => {
     try {
-      const [disc, eg, docs, coaut, pubsDocs, qualisItens] = await Promise.all([
+      const [disc, eg, docs, coaut, pubsDocs, qualisItens, pesqs] = await Promise.all([
         discentesService.list(),
         egressosService.list(),
         docentesService.list(),
         coautoresProgramaService.listarTodos(),
         publicacoesDocentesService.listarTodos(),
         qualisService.list(),
+        // D-55: a lista de pesquisadores é só para escolher coautor; falhar aqui não derruba a tela
+        pesquisadoresService.list().catch(() => [] as Pesquisador[]),
       ])
+      setPesquisadoresLista(pesqs)
       setDiscentesLista(disc)
       setEgressosLista(eg)
       setDocentesLista(docs)
@@ -1108,6 +1115,7 @@ export default function Publicacoes() {
                         fatorImpactoJcr={formData.fator_impacto_jcr}
                         discentes={discentesLista}
                         egressos={egressosLista}
+                        pesquisadores={pesquisadoresLista}
                         usuarioNome={profile?.name || profile?.email || 'Colegiado'}
                         canEdit={canEditCurrent}
                         onCoautoriaAtualizada={carregarRelacionados}
@@ -1385,8 +1393,9 @@ export default function Publicacoes() {
                       <TableCell>
                         {(() => {
                           const coauts = todosCoautores.filter((c) => c.publicacao_id === p.id)
-                          const semCoaut = coauts.some((c) => c.tipo === 'sem_coautoria')
-                          const confirmados = coauts.filter((c) => c.tipo !== 'sem_coautoria')
+                          // D-55: pesquisador não confirma a coautoria do programa
+                          const { doPrograma: confirmados, semCoautoria: semCoaut } =
+                            separarCoautores(coauts)
 
                           if (confirmados.length > 0) {
                             return (

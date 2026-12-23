@@ -410,13 +410,14 @@ export type PublicacaoDocente = {
   created_at?: string
 }
 
-export type PublicacaoCoautorProgramaTipo = 'orientando' | 'egresso' | 'sem_coautoria'
+export type PublicacaoCoautorProgramaTipo = 'orientando' | 'egresso' | 'pesquisador' | 'sem_coautoria'
 
 export type PublicacaoCoautorPrograma = {
   id: number
   publicacao_id: number
   discente_id?: number | null
   egresso_id?: number | null
+  pesquisador_id?: number | null
   tipo: PublicacaoCoautorProgramaTipo
   nome_citado: string
   grau_confianca?: number | null

@@ -20,7 +20,9 @@ import {
   Loader2,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import type { PublicacaoCoautorPrograma, Discente, Egresso } from '@/types/database'
+import type { PublicacaoCoautorPrograma, Discente, Egresso, Pesquisador } from '@/types/database'
+import { separarCoautores } from '@/lib/publicacoes/coautoria-programa'
+import { rotuloStatusPesquisador, statusEfetivoPesquisador } from '@/lib/pesquisadores/status'
 import { coautoresProgramaService } from '@/services/coautores-programa'
 import {
   cadastrarAlunoRapido,
@@ -40,6 +42,8 @@ interface SeletorCoautoriaProps {
   fatorImpactoJcr?: number | null
   discentes: Discente[]
   egressos: Egresso[]
+  /** Pesquisadores (pós-doutorado, D-55): podem ser registrados como coautores, mas não contam no NP. */
+  pesquisadores?: Pesquisador[]
   usuarioNome?: string
   canEdit?: boolean
   onCoautoriaAtualizada?: () => void
@@ -56,6 +60,7 @@ export function SeletorCoautoria({
   fatorImpactoJcr,
   discentes,
   egressos,
+  pesquisadores = [],
   usuarioNome = 'Colegiado',
   canEdit = true,
   onCoautoriaAtualizada,
@@ -105,8 +110,12 @@ export function SeletorCoautoria({
   }, [autoresTexto, discentes, egressos])
 
   // Determina estado atual
-  const temSemCoautoria = coautoresConfirmados.some((c) => c.tipo === 'sem_coautoria')
-  const confirmadosValidos = coautoresConfirmados.filter((c) => c.tipo !== 'sem_coautoria')
+  // D-55: o pesquisador é listado à parte e não confirma a coautoria do programa
+  const {
+    doPrograma: confirmadosValidos,
+    pesquisadores: pesquisadoresConfirmados,
+    semCoautoria: temSemCoautoria,
+  } = separarCoautores(coautoresConfirmados)
   const statusAtual = temSemCoautoria
     ? 'sem_coautoria'
     : confirmadosValidos.length > 0
@@ -149,9 +158,17 @@ export function SeletorCoautoria({
     const [tipo, idStr] = selecionadoManual.split(':')
     const id = Number(idStr)
     const pessoa =
-      tipo === 'discente' ? discentes.find((d) => d.id === id) : egressos.find((e) => e.id === id)
+      tipo === 'discente'
+        ? discentes.find((d) => d.id === id)
+        : tipo === 'pesquisador'
+          ? pesquisadores.find((p) => p.id === id)
+          : egressos.find((e) => e.id === id)
 
     if (!pessoa) return
+    if (tipo === 'pesquisador' && pesquisadoresConfirmados.some((c) => c.pesquisador_id === id)) {
+      toast.info(`${pessoa.nome} já está registrado(a) como coautor(a).`)
+      return
+    }
 
     setSalvando(true)
     try {
@@ -159,12 +176,18 @@ export function SeletorCoautoria({
         publicacaoId: numericId,
         discenteId: tipo === 'discente' ? id : null,
         egressoId: tipo === 'egresso' ? id : null,
-        tipo: tipo === 'discente' ? 'orientando' : 'egresso',
+        pesquisadorId: tipo === 'pesquisador' ? id : null,
+        tipo:
+          tipo === 'discente' ? 'orientando' : tipo === 'pesquisador' ? 'pesquisador' : 'egresso',
         nomeCitado: pessoa.nome,
         grauConfianca: 1.0,
         confirmadoPor: usuarioNome,
       })
-      toast.success(`Coautoria manual com ${pessoa.nome} confirmada!`)
+      toast.success(
+        tipo === 'pesquisador'
+          ? `${pessoa.nome} registrado(a) como coautor(a) (não conta no NP).`
+          : `Coautoria manual com ${pessoa.nome} confirmada!`,
+      )
       setSelecionadoManual('')
       await carregarConfirmados()
       onCoautoriaAtualizada?.()
@@ -327,6 +350,43 @@ export function SeletorCoautoria({
         </div>
       )}
 
+      {/* Pesquisadores (D-55): registrados, mas fora do NP, do ATD e do DPTDE1 */}
+      {pesquisadoresConfirmados.length > 0 && (
+        <div className="space-y-1.5 pt-1">
+          <Label className="text-xs font-medium text-slate-700">
+            Pesquisadores (pós-doutorado) — não contam no NP:
+          </Label>
+          <div className="space-y-1">
+            {pesquisadoresConfirmados.map((c) => (
+              <div
+                key={c.id}
+                className="flex items-center justify-between bg-white border border-slate-200 rounded px-2.5 py-1 text-xs"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-slate-800">{c.nome_citado}</span>
+                  <Badge variant="secondary" className="text-[10px] py-0 px-1.5">
+                    Pesquisador
+                  </Badge>
+                </div>
+                {canEdit && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 text-red-500 hover:text-red-700 hover:bg-red-50"
+                    onClick={() => handleRemoverConfirmacao(c.id)}
+                    disabled={salvando}
+                    title="Remover coautoria de pesquisador"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Sugestões automáticas por matching */}
       {sugestoes.length > 0 && !temSemCoautoria && (
         <div className="space-y-1.5 pt-1">
@@ -405,7 +465,7 @@ export function SeletorCoautoria({
           <div className="flex items-center gap-2">
             <Select value={selecionadoManual} onValueChange={setSelecionadoManual}>
               <SelectTrigger className="text-xs bg-white h-8 flex-1">
-                <SelectValue placeholder="Selecione um discente ou egresso..." />
+                <SelectValue placeholder="Selecione um discente, egresso ou pesquisador..." />
               </SelectTrigger>
               <SelectContent className="max-h-56">
                 <div className="px-2 py-1 text-[11px] font-semibold text-slate-400 uppercase">
@@ -424,6 +484,23 @@ export function SeletorCoautoria({
                     {egressos.map((e) => (
                       <SelectItem key={`e-${e.id}`} value={`egresso:${e.id}`} className="text-xs">
                         {e.nome} (Egresso)
+                      </SelectItem>
+                    ))}
+                  </>
+                )}
+                {pesquisadores.length > 0 && (
+                  <>
+                    <div className="px-2 py-1 text-[11px] font-semibold text-slate-400 uppercase border-t mt-1 pt-1">
+                      Pesquisadores (não contam no NP)
+                    </div>
+                    {pesquisadores.map((p) => (
+                      <SelectItem
+                        key={`p-${p.id}`}
+                        value={`pesquisador:${p.id}`}
+                        className="text-xs"
+                      >
+                        {p.nome} (Pesquisador -{' '}
+                        {rotuloStatusPesquisador(statusEfetivoPesquisador(p))})
                       </SelectItem>
                     ))}
                   </>

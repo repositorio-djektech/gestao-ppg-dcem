@@ -1071,6 +1071,7 @@ export type Database = {
           grau_confianca: number | null
           id: number
           nome_citado: string
+          pesquisador_id: number | null
           publicacao_id: number
           tipo: string
         }
@@ -1083,6 +1084,7 @@ export type Database = {
           grau_confianca?: number | null
           id?: number
           nome_citado?: string
+          pesquisador_id?: number | null
           publicacao_id: number
           tipo?: string
         }
