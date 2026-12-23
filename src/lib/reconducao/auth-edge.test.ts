@@ -127,6 +127,29 @@ describe('login dos docentes fechado (D-47)', () => {
     expect(consultas).toBe(0)
   })
 
+  it('docente avaliador (D-54) entra mesmo com o login dos docentes fechado, sem consultar', async () => {
+    let consultas = 0
+    const r = await autenticarChamador(
+      deps({
+        buscarPerfil: async () => ({ role: 'docente', docente_id: 5, avaliador: true }),
+        loginDocentesFechado: async () => {
+          consultas++
+          return true
+        },
+      }),
+    )
+    expect(r.ok).toBe(true)
+    expect(r.ok && r.perfil.avaliador).toBe(true)
+    expect(consultas).toBe(0)
+  })
+
+  it('a marca de avaliador não vale para quem não é docente', async () => {
+    const r = await autenticarChamador(
+      deps({ buscarPerfil: async () => ({ role: 'auxiliar', docente_id: null, avaliador: true }) }),
+    )
+    expect(r.ok && r.perfil.avaliador).toBe(false)
+  })
+
   it('falha ao consultar o fechamento libera o docente (nunca tranca por erro)', async () => {
     const r = await autenticarChamador(
       deps({
@@ -161,6 +184,11 @@ describe('restringirAvaliacoesAoDocente (D-25, agora no servidor)', () => {
   })
   it('docente sem cadastro vinculado recebe lista vazia (nunca a lista inteira)', () => {
     expect(restringirAvaliacoesAoDocente(lista, perfil('docente', null))).toEqual([])
+  })
+  it('docente avaliador (D-54) recebe a lista inteira', () => {
+    expect(
+      restringirAvaliacoesAoDocente(lista, { ...perfil('docente', 2), avaliador: true }),
+    ).toHaveLength(3)
   })
   it('demais papéis recebem a lista inteira', () => {
     for (const role of ['coordenador', 'suporte', 'auxiliar', 'capes']) {

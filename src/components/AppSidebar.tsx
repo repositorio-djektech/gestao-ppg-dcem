@@ -449,7 +449,7 @@ function SidebarContentWithSections({ onNavigate }: SidebarContentProps = {}) {
                 </span>
                 {role && (
                   <span className="inline-flex self-start items-center text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 leading-none">
-                    {rotuloDoPapel(role, profile?.cargo)}
+                    {rotuloDoPapel(role, profile?.cargo, profile?.avaliador)}
                   </span>
                 )}
               </div>

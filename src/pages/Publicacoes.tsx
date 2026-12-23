@@ -95,6 +95,7 @@ import { toast } from 'sonner'
 import { TablePaginationFooter } from '@/components/crud/TablePaginationFooter'
 import { FrameHorizontalScrollbar } from '@/components/crud/FrameHorizontalScrollbar'
 import { cn } from '@/lib/utils'
+import { visaoRestritaDoDocente } from '@/lib/usuarios/avaliador'
 
 const emptyForm: Omit<Publicacao, 'id'> = {
   titulo: '',
@@ -295,6 +296,7 @@ export default function Publicacoes() {
   }, [])
 
   const { role } = useAuth()
+  const visaoRestrita = visaoRestritaDoDocente(role, profile?.avaliador)
   const isCapes = role === 'capes'
   const docenteIdLogado = profile?.docente_id
   const canCreate = podeCriarNaTabela(role, 'publicacoes', docenteIdLogado)
@@ -328,10 +330,10 @@ export default function Publicacoes() {
   // olhando `todasPublicacoes`, porque conferem também os coautores.
   const publicacoes = useMemo(
     () =>
-      isDocente
+      visaoRestrita
         ? publicacoesVisiveisAoDocente(todasPublicacoes, docenteIdLogado, todasPubsDocentes)
         : todasPublicacoes,
-    [isDocente, todasPublicacoes, docenteIdLogado, todasPubsDocentes],
+    [visaoRestrita, todasPublicacoes, docenteIdLogado, todasPubsDocentes],
   )
 
   const editingPub = editingId ? publicacoes.find((p) => p.id === editingId) : null

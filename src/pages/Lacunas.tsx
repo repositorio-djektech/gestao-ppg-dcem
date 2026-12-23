@@ -57,6 +57,7 @@ import {
 import type { OpenAlexAutorCandidato } from '@/lib/openalex/buscar'
 import type { ScopusAutorCandidato } from '@/services/scopus'
 import type { Docente } from '@/types/database'
+import { visaoRestritaDoDocente } from '@/lib/usuarios/avaliador'
 import type {
   RelatorioLacunasResposta,
   ResumoRegraLacuna,
@@ -384,8 +385,9 @@ export default function Lacunas({
     setErro(null)
     try {
       const loader = carregarDadosFn ?? obterRelatorioLacunas
-      const opcoes: ObterRelatorioLacunasOpcoes =
-        role === 'docente' ? { restringirAoDocenteId: docenteIdLogado ?? null } : {}
+      const opcoes: ObterRelatorioLacunasOpcoes = visaoRestritaDoDocente(role, profile?.avaliador)
+        ? { restringirAoDocenteId: docenteIdLogado ?? null }
+        : {}
       const res = await loader(opcoes)
       if (res.sucesso && res.dados) {
         setRelatorio(res.dados)

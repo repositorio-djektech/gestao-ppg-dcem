@@ -88,7 +88,7 @@ interface EstadoLido {
 }
 
 export function LoginDocentesProvider({ children }: { children: ReactNode }) {
-  const { role, signOut } = useAuth()
+  const { role, signOut, isAvaliador, definirLoginDocentesFechado } = useAuth()
   const [estado, setEstado] = useState<EstadoLido | null>(null)
   const [, setRelogio] = useState(0)
   const [liberando, setLiberando] = useState(false)
@@ -138,9 +138,14 @@ export function LoginDocentesProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(id)
   }, [estado, fechado])
 
+  // O avaliador (D-54) não é derrubado no fechamento: passa a só ler (papel efetivo em use-auth)
+  useEffect(() => {
+    definirLoginDocentesFechado(fechado)
+  }, [fechado, definirLoginDocentesFechado])
+
   // Docente logado com o login fechado: derruba a sessão e guarda o motivo para a tela de login
   useEffect(() => {
-    if (role !== 'docente' || !fechado || saindo.current) return
+    if (role !== 'docente' || isAvaliador || !fechado || saindo.current) return
     saindo.current = true
     try {
       window.sessionStorage.setItem(CHAVE_MENSAGEM, MENSAGEM_FECHAMENTO_DOCENTES)
@@ -151,7 +156,7 @@ export function LoginDocentesProvider({ children }: { children: ReactNode }) {
     void Promise.resolve(signOutRef.current()).finally(() => {
       saindo.current = false
     })
-  }, [role, fechado])
+  }, [role, isAvaliador, fechado])
 
   const limparMensagem = useCallback(() => {
     try {

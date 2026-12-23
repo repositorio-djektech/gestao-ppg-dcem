@@ -47,7 +47,7 @@ export const usuariosService = {
    */
   async listar(): Promise<UsuarioComDetalhes[]> {
     const { data: profiles, error: profError } = await (supabase.from('profiles') as any)
-      .select('id, user_id, email, name, role, cargo, docente_id, created_at')
+      .select('id, user_id, email, name, role, cargo, avaliador, docente_id, created_at')
       .order('name', { ascending: true })
 
     if (profError) {
@@ -121,6 +121,25 @@ export const usuariosService = {
       entidade: 'usuarios',
       entidade_id: targetUserId,
       detalhes: { operacao: 'definir_cargo', cargo },
+    })
+  },
+
+  /**
+   * Marca ou desmarca um docente como avaliador (H-42, D-54) pela função `definir_avaliador`.
+   * Só suporte e coordenador; o alvo precisa ter o papel docente. O docente continua docente: a
+   * marca só dá a vista ampla somente leitura.
+   */
+  async definirAvaliador(targetUserId: string, avaliador: boolean): Promise<void> {
+    const { error } = await (supabase.rpc as any)('definir_avaliador', {
+      p_alvo: targetUserId,
+      p_avaliador: avaliador,
+    })
+    if (error) throw new Error(error.message || 'Não foi possível alterar o avaliador.')
+    await registrarLog({
+      acao: 'editar',
+      entidade: 'usuarios',
+      entidade_id: targetUserId,
+      detalhes: { operacao: 'definir_avaliador', avaliador },
     })
   },
 

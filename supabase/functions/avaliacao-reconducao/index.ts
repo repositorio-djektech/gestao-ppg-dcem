@@ -57,7 +57,7 @@ Deno.serve(async (req: Request) => {
       buscarPerfil: async (userId) => {
         const { data } = await adminClient
           .from('profiles')
-          .select('role, docente_id')
+          .select('role, docente_id, avaliador')
           .eq('user_id', userId)
           .maybeSingle()
         return data

@@ -33,6 +33,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { obterRelatorioLacunas } from '@/services/lacunas'
+import { visaoRestritaDoDocente } from '@/lib/usuarios/avaliador'
 import type { LucideIcon } from 'lucide-react'
 
 type ModuleConfig = {
@@ -191,7 +192,7 @@ export interface DashboardProps {
 export default function Dashboard({ obterLacunasFn = obterRelatorioLacunas }: DashboardProps = {}) {
   const { toast } = useToast()
   const navigate = useNavigate()
-  const { role } = useAuth()
+  const { role, profile } = useAuth()
   const [counts, setCounts] = useState<CountMap>({})
   const [loading, setLoading] = useState(true)
   const [lattesDialogOpen, setLattesDialogOpen] = useState(false)
@@ -362,11 +363,12 @@ export default function Dashboard({ obterLacunasFn = obterRelatorioLacunas }: Da
         </Card>
 
         {/* Card de Alerta: Lacunas Críticas de Dados (APENAS para papéis autorizados e com críticas > 0; docente NÃO vê em hipótese alguma) */}
-        {role !== 'docente' &&
+        {(role !== 'docente' || profile?.avaliador === true) &&
           (role === 'suporte' ||
             role === 'coordenador' ||
             role === 'auxiliar' ||
-            role === 'capes') &&
+            role === 'capes' ||
+            role === 'docente') &&
           lacunasCriticas !== null &&
           lacunasCriticas > 0 && (
             <div

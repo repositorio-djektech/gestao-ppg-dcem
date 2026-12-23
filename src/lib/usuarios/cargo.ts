@@ -17,8 +17,13 @@ export const ROTULOS_PAPEL: Record<Role, string> = {
 export const ROTULO_ADJUNTO = 'Coordenador adjunto'
 
 /** Rótulo para exibir: coordenador com o cargo de adjunto vira "Coordenador adjunto". */
-export function rotuloDoPapel(role: string | null | undefined, cargo?: string | null): string {
+export function rotuloDoPapel(
+  role: string | null | undefined,
+  cargo?: string | null,
+  avaliador?: boolean | null,
+): string {
   if (role === 'coordenador' && cargo === 'coordenador_adjunto') return ROTULO_ADJUNTO
+  if (role === 'docente' && avaliador === true) return 'Docente · Avaliador'
   return (ROTULOS_PAPEL as Record<string, string>)[String(role)] ?? String(role ?? '')
 }
 

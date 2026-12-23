@@ -9,6 +9,7 @@ import {
   type CriarUsuarioInput,
 } from '@/services/usuarios'
 import { docentesService } from '@/services/docentes'
+import { Switch } from '@/components/ui/switch'
 import type { Docente, Role } from '@/types/database'
 import { toTitleCase } from '@/lib/titleCase'
 import { ROTULOS_PAPEL, rotuloDoPapel, podeSerAdjunto } from '@/lib/usuarios/cargo'
@@ -177,7 +178,9 @@ export default function Usuarios() {
       .trim()
 
     return usuarios.filter((u) => {
-      if (filtroPapel !== 'todos' && u.role !== filtroPapel) {
+      if (filtroPapel === 'avaliadores') {
+        if (!(u.role === 'docente' && u.avaliador === true)) return false
+      } else if (filtroPapel !== 'todos' && u.role !== filtroPapel) {
         return false
       }
       if (!termo) return true
@@ -344,6 +347,30 @@ export default function Usuarios() {
     }
   }
 
+  // Docente avaliador (H-42, D-54): quem coordena marca quais docentes avaliam, só para leitura
+  const podeDefinirAvaliadorDoUsuario = (alvo: UsuarioComDetalhes): boolean =>
+    (isSuporte || isCoordenador) && alvo.role === 'docente'
+
+  const handleAlternarAvaliador = async (alvo: UsuarioComDetalhes, marcar: boolean) => {
+    try {
+      await usuariosService.definirAvaliador(alvo.user_id, marcar)
+      toast({
+        title: marcar ? 'Docente avaliador definido' : 'Avaliador removido',
+        variant: 'success',
+        description: marcar
+          ? `${alvo.name || alvo.email} agora vê os dados de todos os docentes, só para leitura.`
+          : `${alvo.name || alvo.email} voltou a ver apenas os próprios registros.`,
+      })
+      await carregarDados()
+    } catch (err: any) {
+      toast({
+        title: 'Não foi possível alterar o avaliador',
+        description: err?.message || 'Tente novamente.',
+        variant: 'destructive',
+      })
+    }
+  }
+
   const podeGerenciarPapelDoUsuario = (alvo: UsuarioComDetalhes): boolean => {
     if (currentUser?.id === alvo.user_id) return false
     return isSuporte || isCoordenador
@@ -433,6 +460,7 @@ export default function Usuarios() {
               <SelectItem value="auxiliar">Auxiliar</SelectItem>
               <SelectItem value="docente">Docente</SelectItem>
               <SelectItem value="capes">Avaliador</SelectItem>
+              <SelectItem value="avaliadores">Docentes avaliadores</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -515,7 +543,7 @@ export default function Usuarios() {
                           variant="outline"
                           className={`${roleCfg.bg} font-medium tracking-wide shadow-2xs`}
                         >
-                          {rotuloDoPapel(u.role, u.cargo) || roleCfg.label}
+                          {rotuloDoPapel(u.role, u.cargo, u.avaliador) || roleCfg.label}
                         </Badge>
                       </TableCell>
 
@@ -541,6 +569,21 @@ export default function Usuarios() {
                                   : 'Tornar adjunto'}
                               </span>
                             </Button>
+                          )}
+
+                          {/* Docente avaliador (H-42): vista ampla somente leitura */}
+                          {podeDefinirAvaliadorDoUsuario(u) && (
+                            <label
+                              className="flex items-center gap-1.5 text-xs text-slate-700 shrink-0 cursor-pointer"
+                              title="Avaliador: vê os dados de todos os docentes, só para leitura"
+                            >
+                              <Switch
+                                checked={u.avaliador === true}
+                                onCheckedChange={(marcar) => handleAlternarAvaliador(u, marcar)}
+                                aria-label={`Avaliador: ${u.name || u.email}`}
+                              />
+                              <span>Avaliador</span>
+                            </label>
                           )}
 
                           {/* Botão Trocar Papel */}

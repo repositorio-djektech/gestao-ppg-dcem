@@ -28,6 +28,7 @@ import { mobilidadeService } from '@/services/mobilidade'
 import { impactoSocialService } from '@/services/impacto-social'
 import { premiacoesService } from '@/services/premiacoes'
 import { carregarDadosAtividadeDocentes } from '@/services/atividade-docentes'
+import { visaoRestritaDoDocente } from '@/lib/usuarios/avaliador'
 import {
   discenteNoPeriodo,
   docentesComAtividadeNoPeriodo,
@@ -282,7 +283,7 @@ export default function PrintView() {
     currentModule.service
       .list()
       .then(async (items) => {
-        if (modulo && (role === 'docente' || !role)) {
+        if (modulo && (visaoRestritaDoDocente(role, profile?.avaliador) || !role)) {
           items = await restringirItensDeImpressaoParaDocente(modulo, items, docenteIdLogado, {
             orientacoes: () => orientacoesService.list(),
             participacoesProjetos: async () => {

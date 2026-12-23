@@ -53,6 +53,7 @@ import {
 } from '@/lib/storage/comprovantes-projetos'
 import { toTitleCase } from '@/lib/titleCase'
 import { ErroDeValidacao } from '@/lib/erros'
+import { visaoRestritaDoDocente } from '@/lib/usuarios/avaliador'
 
 export type PapelDocenteProjeto = 'coordenador' | 'participante'
 
@@ -368,7 +369,7 @@ export default function ProjetosPesquisa() {
       // D-27: o docente vê os projetos que coordena e aqueles em que participa (só visualiza)
       list: async () => {
         const todos = await projetosPesquisaService.list()
-        if (role !== 'docente') return todos
+        if (!visaoRestritaDoDocente(role, profile?.avaliador)) return todos
         const eu = profile?.docente_id
         if (!eu) return []
         const { data } = await supabase

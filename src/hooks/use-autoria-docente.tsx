@@ -10,6 +10,7 @@ import { registrosVisiveisAoDocente } from '@/lib/registros/visibilidade'
 import { SeletorDocentesAutores } from '@/components/publicacoes/SeletorDocentesAutores'
 import type { FieldDef } from '@/components/crud/types'
 import type { Docente } from '@/types/database'
+import { visaoRestritaDoDocente } from '@/lib/usuarios/avaliador'
 
 type ServicoVinculos = ReturnType<typeof criarServicoVinculosDocentes>
 
@@ -21,6 +22,7 @@ type ServicoVinculos = ReturnType<typeof criarServicoVinculosDocentes>
 export function useAutoriaDocente(servico: ServicoVinculos, coluna: ColunaRegistro) {
   const { role, profile } = useAuth()
   const isDocente = role === 'docente'
+  const visaoRestrita = visaoRestritaDoDocente(role, profile?.avaliador)
   const docenteIdLogado = profile?.docente_id ?? null
   const [vinculos, setVinculos] = useState<VinculoDocenteRegistro[]>([])
   const [docentes, setDocentes] = useState<Docente[]>([])
@@ -42,10 +44,10 @@ export function useAutoriaDocente(servico: ServicoVinculos, coluna: ColunaRegist
   /** Aplica a visão restrita do docente a uma lista de registros. */
   const filtrarLista = useCallback(
     async <T extends { id: number }>(todos: T[]): Promise<T[]> => {
-      if (!isDocente) return todos
+      if (!visaoRestrita) return todos
       return registrosVisiveisAoDocente(todos, docenteIdLogado, await servico.listarTodos(), coluna)
     },
-    [isDocente, docenteIdLogado, servico, coluna],
+    [visaoRestrita, docenteIdLogado, servico, coluna],
   )
 
   /**

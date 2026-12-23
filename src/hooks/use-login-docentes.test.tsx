@@ -4,7 +4,9 @@ import type { ReactNode } from 'react'
 
 const auth = vi.hoisted(() => ({
   role: 'docente' as string | null,
+  isAvaliador: false,
   signOut: vi.fn(async () => ({})),
+  definirLoginDocentesFechado: vi.fn(),
 }))
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => auth }))
 
@@ -43,7 +45,9 @@ describe('LoginDocentesProvider (D-47)', () => {
     })
     vi.setSystemTime(AGORA)
     auth.role = 'docente'
+    auth.isAvaliador = false
     auth.signOut.mockClear()
+    auth.definirLoginDocentesFechado.mockClear()
     servico.obterStatusLoginDocentes.mockReset()
     servico.liberarLoginDocentes.mockReset()
     window.sessionStorage.clear()
@@ -69,6 +73,14 @@ describe('LoginDocentesProvider (D-47)', () => {
     act(() => result.current.limparMensagem())
     expect(result.current.mensagem).toBeNull()
     expect(window.sessionStorage.getItem('ppg_login_docentes_mensagem')).toBeNull()
+  })
+
+  it('docente avaliador (D-54) não é derrubado no fechamento: o auth passa a tratá-lo como só leitura', async () => {
+    auth.isAvaliador = true
+    servico.obterStatusLoginDocentes.mockResolvedValue(status(false, FECHA))
+    await montar()
+    expect(auth.signOut).not.toHaveBeenCalled()
+    expect(auth.definirLoginDocentesFechado).toHaveBeenLastCalledWith(true)
   })
 
   it('coordenador, auxiliar e capes não são derrubados com o login dos docentes fechado', async () => {

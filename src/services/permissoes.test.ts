@@ -589,3 +589,22 @@ describe('Serviço de Permissões por Linha e Tabela (permissoes.ts)', () => {
     }
   })
 })
+
+describe('docente avaliador (D-54): leitura ampla, escrita de docente', () => {
+  it('o avaliador continua editando só o que já editava como docente', () => {
+    // A marca não muda o papel: a edição segue as regras do docente (só os próprios registros)
+    expect(podeEditarRegistro('docente', 7, 'orientacoes', { docente_id: 7 })).toBe(true)
+    expect(podeEditarRegistro('docente', 7, 'orientacoes', { docente_id: 8 })).toBe(false)
+    expect(podeEditarRegistro('docente', 7, 'docentes', { id: 8 })).toBe(false)
+  })
+
+  it('com o login fechado ele vale como capes e não escreve em nada', () => {
+    expect(podeEditarRegistro('capes', 7, 'orientacoes', { docente_id: 7 })).toBe(false)
+    expect(podeCriarNaTabela('capes', 'publicacoes', 7)).toBe(false)
+  })
+
+  it('não vê CPF e SIAPE de outros docentes (dados pessoais seguem restritos)', () => {
+    expect(podeVerDadosPessoaisDocente('docente', 7, { id: 8 })).toBe(false)
+    expect(podeVerDadosPessoaisDocente('docente', 7, { id: 7 })).toBe(true)
+  })
+})

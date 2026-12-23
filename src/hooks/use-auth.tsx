@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode, useMemo } fr
 import { User, Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase/client'
 import type { Profile, Role, AnyRole } from '@/types/database'
+import { ehDocenteAvaliador, papelEfetivo } from '@/lib/usuarios/avaliador'
 
 /**
  * Normaliza qualquer valor de papel (incluindo papéis legados da transição)
@@ -35,6 +36,10 @@ interface AuthContextType {
   isDocente: boolean
   isCapes: boolean
   isStaff: boolean
+  /** Docente marcado como avaliador pela coordenação (D-54): vista ampla somente leitura. */
+  isAvaliador: boolean
+  /** Informado pelo provider do fechamento anual (D-47): o avaliador passa a só ler. */
+  definirLoginDocentesFechado: (fechado: boolean) => void
   podeEditarGlobal: boolean
   podeExcluirGlobal: boolean
   signIn: (email: string, password: string) => Promise<{ data?: any; error: any }>
@@ -153,9 +158,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return { error }
   }
 
-  const role = useMemo<Role | null>(() => {
+  // Login dos docentes fechado (D-47), informado pelo LoginDocentesProvider
+  const [loginDocentesFechado, definirLoginDocentesFechado] = useState(false)
+
+  const roleDoPerfil = useMemo<Role | null>(() => {
     return profile?.role ? normalizarPapel(profile.role) : null
   }, [profile?.role])
+
+  // O docente avaliador, com o login dos docentes fechado, entra mas só lê (vale como capes)
+  const role = useMemo<Role | null>(
+    () => papelEfetivo(roleDoPerfil, profile?.avaliador, loginDocentesFechado),
+    [roleDoPerfil, profile?.avaliador, loginDocentesFechado],
+  )
+  const isAvaliador = ehDocenteAvaliador(roleDoPerfil, profile?.avaliador)
 
   const isSuporte = role === 'suporte'
   const isCoordenador = role === 'coordenador'
@@ -179,6 +194,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         isDocente,
         isCapes,
         isStaff,
+        isAvaliador,
+        definirLoginDocentesFechado,
         podeEditarGlobal,
         podeExcluirGlobal,
         signIn,

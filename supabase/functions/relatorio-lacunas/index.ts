@@ -972,7 +972,7 @@ Deno.serve(async (req: Request) => {
       buscarPerfil: async (userId) => {
         const { data } = await adminClient
           .from('profiles')
-          .select('role, docente_id')
+          .select('role, docente_id, avaliador')
           .eq('user_id', userId)
           .maybeSingle()
         return data
@@ -985,7 +985,8 @@ Deno.serve(async (req: Request) => {
     if (!acesso.ok) return respostaNegada(acesso, corsHeaders)
     // O relatório completo não é do docente: ele vê só as lacunas dos próprios registros (D-25),
     // que a tela calcula no próprio navegador
-    if (acesso.perfil.role === 'docente') {
+    // (o docente avaliador, D-54, lê o relatório inteiro, como a coordenação)
+    if (acesso.perfil.role === 'docente' && !acesso.perfil.avaliador) {
       return respostaNegada(
         {
           status: 403,

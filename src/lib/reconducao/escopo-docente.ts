@@ -11,8 +11,11 @@ export function restringirRelatorioReconducaoAoDocente(
   relatorio: RelatorioReconducaoResposta,
   role: Role | null | undefined,
   docenteId: number | null | undefined,
+  avaliador?: boolean | null,
 ): RelatorioReconducaoResposta {
   if (role && role !== 'docente') return relatorio
+  // Docente avaliador (D-54) vê a lista inteira, como a coordenação
+  if (role === 'docente' && avaliador === true) return relatorio
   const proprio = role === 'docente' && docenteId ? Number(docenteId) : null
   return {
     ...relatorio,

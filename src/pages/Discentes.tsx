@@ -67,6 +67,7 @@ import {
   conclusaoParaExibicao,
 } from '@/lib/discentes/status'
 import { readLattesFiles } from '@/lib/lattes/readFiles'
+import { visaoRestritaDoDocente } from '@/lib/usuarios/avaliador'
 
 const emptyForm = {
   nome: '',
@@ -674,7 +675,7 @@ export default function Discentes() {
       // D-25: o docente só vê os discentes que orienta, coorienta ou que estão sem orientador
       list: async () => {
         const todos = await discentesService.list()
-        if (!isDocente) return todos
+        if (!visaoRestritaDoDocente(role, profile?.avaliador)) return todos
         let idsCoorientados: number[] = []
         if (docenteIdLogado) {
           const { data } = await supabase

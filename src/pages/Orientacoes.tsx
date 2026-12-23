@@ -31,6 +31,7 @@ import { aplicarSugestaoTermino } from '@/lib/orientacoes/previsao'
 import { OPCOES_PAPEL_ORIENTACAO, ROTULO_PAPEL, papelDaOrientacao } from '@/lib/orientacoes/papel'
 import { compararNomes } from '@/lib/ordenacao'
 import { FiltroSegmentado } from '@/components/FiltroSegmentado'
+import { visaoRestritaDoDocente } from '@/lib/usuarios/avaliador'
 import {
   orientacaoDoTipo,
   orientacaoNaSituacao,
@@ -92,8 +93,9 @@ export default function Orientacoes() {
       ...orientacoesService,
       list: async () => {
         const todas = await orientacoesService.list()
-        const visiveis =
-          role === 'docente' ? filtrarOrientacoesDoDocente(todas, docenteIdLogado) : todas
+        const visiveis = visaoRestritaDoDocente(role, profile?.avaliador)
+          ? filtrarOrientacoesDoDocente(todas, docenteIdLogado)
+          : todas
         // Docentes em ordem alfabética (P-35); dentro de cada docente, as mais recentes primeiro
         const docentes = await docentesService.list().catch(() => [])
         const nomePorId = new Map<number, string>(

@@ -73,10 +73,15 @@ export default function DesempenhoDocentes() {
     () =>
       relatorio
         ? montarDesempenhoDocentes(
-            restringirRelatorioReconducaoAoDocente(relatorio, role, profile?.docente_id).avaliacoes,
+            restringirRelatorioReconducaoAoDocente(
+              relatorio,
+              role,
+              profile?.docente_id,
+              profile?.avaliador,
+            ).avaliacoes,
           )
         : [],
-    [relatorio, role, profile?.docente_id],
+    [relatorio, role, profile?.docente_id, profile?.avaliador],
   )
 
   const exportarCsv = () => {

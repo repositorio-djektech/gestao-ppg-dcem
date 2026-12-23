@@ -112,9 +112,14 @@ export default function Reconducao({ carregarDadosFn }: ReconducaoProps = {}) {
   const relatorio = useMemo(
     () =>
       relatorioBruto
-        ? restringirRelatorioReconducaoAoDocente(relatorioBruto, role, profile?.docente_id)
+        ? restringirRelatorioReconducaoAoDocente(
+            relatorioBruto,
+            role,
+            profile?.docente_id,
+            profile?.avaliador,
+          )
         : null,
-    [relatorioBruto, role, profile?.docente_id],
+    [relatorioBruto, role, profile?.docente_id, profile?.avaliador],
   )
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)

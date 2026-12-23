@@ -181,7 +181,12 @@ export default function Docentes() {
     obterAvaliacaoReconducao()
       .then((res) => {
         if (!ativo || !res.sucesso || !res.dados) return
-        const rel = restringirRelatorioReconducaoAoDocente(res.dados, role, docenteIdLogado)
+        const rel = restringirRelatorioReconducaoAoDocente(
+          res.dados,
+          role,
+          docenteIdLogado,
+          profile?.avaliador,
+        )
         setPdqPorDocente(new Map(rel.avaliacoes.map((a) => [Number(a.docente_id), a])))
         if (rel.avaliacao) {
           setInfoAvaliacao({
