@@ -101,9 +101,7 @@ const ROLE_INFO: Record<
     desc: 'Edição estrita limitada aos seus próprios registros e orientações vinculadas',
   },
   capes: {
-    // Nos modais de criar usuário e trocar papel o papel aparece só como "Avaliador"; o acesso
-    // segue o mesmo (somente leitura). Lista, menu e pedidos de senha mantêm o rótulo de cargo.ts
-    label: 'Avaliador',
+    label: ROTULOS_PAPEL.capes,
     bg: 'bg-amber-50 text-amber-700 border-amber-200',
     text: 'text-amber-700',
     border: 'border-amber-200',
@@ -193,10 +191,7 @@ export default function Usuarios() {
       const matchNome = normalizar(u.name).includes(termo)
       const matchEmail = normalizar(u.email).includes(termo)
       const matchDocente = normalizar(u.docente_nome || u.docente?.nome).includes(termo)
-      // Busca pelo rótulo exibido na lista e pelo nome curto usado nos modais
-      const matchPapel =
-        normalizar(rotuloDoPapel(u.role, u.cargo) || u.role).includes(termo) ||
-        normalizar(ROLE_INFO[u.role]?.label || u.role).includes(termo)
+      const matchPapel = normalizar(ROLE_INFO[u.role]?.label || u.role).includes(termo)
       return matchNome || matchEmail || matchDocente || matchPapel
     })
   }, [usuarios, busca, filtroPapel])
@@ -437,7 +432,7 @@ export default function Usuarios() {
               <SelectItem value="coordenador">Coordenador</SelectItem>
               <SelectItem value="auxiliar">Auxiliar</SelectItem>
               <SelectItem value="docente">Docente</SelectItem>
-              <SelectItem value="capes">CAPES</SelectItem>
+              <SelectItem value="capes">Avaliador</SelectItem>
             </SelectContent>
           </Select>
         </div>

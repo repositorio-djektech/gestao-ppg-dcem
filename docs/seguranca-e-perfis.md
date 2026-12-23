@@ -150,7 +150,7 @@ Toda operação relevante de criação, edição ou exclusão disparada pelos co
 
 ### Coordenador adjunto e nomes dos papéis (D-39)
 
-O **coordenador adjunto** tem o papel `coordenador` (as mesmas permissões) e o cargo `coordenador_adjunto`, que só rotula. Suporte e coordenador marcam o cargo na tela Usuários (botão "Tornar adjunto"). Nomes usados na tela: `suporte` = Suporte técnico; `coordenador` = Coordenador (ou Coordenador adjunto); `auxiliar` = Apoio ao preenchimento (secretaria); `docente` = Docente; `capes` = Avaliador externo (CAPES).
+O **coordenador adjunto** tem o papel `coordenador` (as mesmas permissões) e o cargo `coordenador_adjunto`, que só rotula. Suporte e coordenador marcam o cargo na tela Usuários (botão "Tornar adjunto"). Nomes usados na tela: `suporte` = Suporte técnico; `coordenador` = Coordenador (ou Coordenador adjunto); `auxiliar` = Apoio ao preenchimento (secretaria); `docente` = Docente; `capes` = Avaliador (rótulo único em toda a tela, 23/12/2026; o papel interno continua `capes`, somente leitura).
 
 ### Autenticação das Edge Functions (D-38, P-38)
 

@@ -12,7 +12,7 @@ describe('cargo de coordenação (H-32)', () => {
   })
   it('nomes dos papéis como a coordenação os chama', () => {
     expect(ROTULOS_PAPEL.auxiliar).toBe('Apoio ao preenchimento (secretaria)')
-    expect(ROTULOS_PAPEL.capes).toBe('Avaliador externo (CAPES)')
+    expect(ROTULOS_PAPEL.capes).toBe('Avaliador')
     expect(ROTULOS_PAPEL.suporte).toBe('Suporte técnico')
   })
   it('papel desconhecido devolve o próprio texto', () => {

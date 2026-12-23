@@ -11,7 +11,7 @@ export const ROTULOS_PAPEL: Record<Role, string> = {
   coordenador: 'Coordenador',
   auxiliar: 'Apoio ao preenchimento (secretaria)',
   docente: 'Docente',
-  capes: 'Avaliador externo (CAPES)',
+  capes: 'Avaliador',
 }
 
 export const ROTULO_ADJUNTO = 'Coordenador adjunto'
