@@ -42,6 +42,8 @@ interface AuthContextType {
   signOut: () => Promise<{ error: any }>
   reloadProfile: (targetUser?: User | null) => Promise<Profile | null>
   loading: boolean
+  /** Sessão aberta, mas o perfil (papel, marca de senha provisória) ainda não chegou. */
+  profileLoading: boolean
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -57,6 +59,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [profileLoading, setProfileLoading] = useState(false)
 
   useEffect(() => {
     const {
@@ -76,12 +79,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     if (user) {
+      let ativo = true
+      setProfileLoading(true)
       supabase
         .from('profiles')
         .select('*')
         .eq('user_id', user.id)
         .single()
         .then(({ data }) => {
+          if (!ativo) return
           if (data) {
             const rawProfile = data as any
             const roleNormalizado = normalizarPapel(rawProfile.role)
@@ -91,8 +97,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             } as Profile)
           }
         })
+        .then(
+          () => ativo && setProfileLoading(false),
+          () => ativo && setProfileLoading(false),
+        )
+      return () => {
+        ativo = false
+      }
     } else {
       setProfile(null)
+      setProfileLoading(false)
     }
   }, [user])
 
@@ -172,6 +186,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         signOut,
         reloadProfile,
         loading,
+        profileLoading,
       }}
     >
       {children}

@@ -12,6 +12,11 @@ interface CriarUsuarioPayload {
   docente_id?: number | null
 }
 
+interface ResolverEmailPayload {
+  acao: 'resolver-email'
+  email: string
+}
+
 interface ExcluirUsuarioPayload {
   acao: 'excluir'
   userId: string
@@ -40,6 +45,7 @@ type AdminUsuariosPayload =
   | ExcluirDocentePayload
   | SignupDocentePayload
   | ResolverCpfPayload
+  | ResolverEmailPayload
 
 type DocenteComCpf = { id: number; nome: string; cpf: string | null }
 
@@ -212,6 +218,51 @@ Deno.serve(async (req: Request) => {
           email: perfilEncontrado.email,
         }),
         { headers: { 'Content-Type': 'application/json', ...corsHeaders } },
+      )
+    }
+
+    // ==========================================
+    // AÇÃO: RESOLVER E-MAIL DE CADASTRO PARA LOGIN (público / self-service)
+    // O "Esqueceu a senha?" aceita o e-mail do cadastro do docente (D-48), que pode ser outro
+    // endereço que o de login. Aqui o e-mail digitado vira o e-mail de login da conta, para a
+    // senha provisória funcionar com o mesmo e-mail do pedido.
+    // ==========================================
+    if (payload.acao === 'resolver-email') {
+      const emailDigitado = (payload.email || '').trim().toLowerCase()
+      const naoEncontrado = {
+        sucesso: false,
+        mensagem: 'Nenhum usuário cadastrado foi encontrado para o e-mail informado.',
+      }
+      if (!emailDigitado.includes('@') || emailDigitado.length > 254) {
+        return new Response(JSON.stringify(naoEncontrado), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        })
+      }
+
+      const { data: dadosCadastro } = await adminClient
+        .from('docentes_dados_pessoais')
+        .select('docente_id, email')
+      const docenteIds = (dadosCadastro || [])
+        .filter(
+          (l: { email: string | null }) => (l.email || '').trim().toLowerCase() === emailDigitado,
+        )
+        .map((l: { docente_id: number }) => l.docente_id)
+
+      let emailLogin: string | null = null
+      if (docenteIds.length > 0) {
+        const { data: perfis } = await adminClient
+          .from('profiles')
+          .select('email, created_at')
+          .in('docente_id', docenteIds)
+          .order('created_at', { ascending: true })
+          .limit(1)
+        emailLogin = perfis?.[0]?.email || null
+      }
+
+      return new Response(
+        JSON.stringify(emailLogin ? { sucesso: true, email: emailLogin } : naoEncontrado),
+        { status: 200, headers: { 'Content-Type': 'application/json', ...corsHeaders } },
       )
     }
 

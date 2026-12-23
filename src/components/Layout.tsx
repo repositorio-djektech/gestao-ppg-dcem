@@ -12,7 +12,7 @@ import { trocaDeSenhaObrigatoria } from '@/lib/senha-provisoria/regras'
 export const ROTA_TROCAR_SENHA = '/trocar-senha'
 
 export function Layout() {
-  const { session, loading, role, profile } = useAuth()
+  const { session, loading, role, profile, profileLoading } = useAuth()
   const { avisoFechamento, rotuloFechamento } = useLoginDocentes()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(() => {
@@ -22,7 +22,8 @@ export function Layout() {
     return true
   })
 
-  if (loading) {
+  // Espera o perfil: sem ele não dá para saber se a senha é provisória (evita abrir telas antes do redirecionamento).
+  if (loading || (session && !profile && profileLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-neutral-950">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

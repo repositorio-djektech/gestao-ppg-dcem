@@ -116,7 +116,19 @@ export default function Login() {
         }
       }
 
-      const { error: signInError } = await signIn(emailParaAutenticar, password)
+      let { error: signInError } = await signIn(emailParaAutenticar, password)
+      // O e-mail digitado pode ser o do cadastro do docente (aceito no "Esqueceu a senha?"), não o de
+      // login: resolve o e-mail de login e tenta de novo, para a senha provisória valer com ele.
+      if (signInError && !ehCpf && entrada.includes('@')) {
+        try {
+          const resEmail = await usuariosService.resolverEmailDeLogin(entrada)
+          if (resEmail.sucesso && resEmail.email && resEmail.email !== emailParaAutenticar) {
+            ;({ error: signInError } = await signIn(resEmail.email, password))
+          }
+        } catch {
+          // mantém o erro original
+        }
+      }
       if (signInError) {
         setError(signInError.message || 'Credenciais inválidas')
         setLoading(false)

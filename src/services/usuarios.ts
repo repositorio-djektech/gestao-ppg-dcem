@@ -230,6 +230,20 @@ export const usuariosService = {
     }
   },
 
+  /**
+   * Resolve o e-mail de LOGIN a partir de um e-mail informado (o do login ou o do cadastro do docente).
+   * Usado quando a entrada com o e-mail digitado falha: o "Esqueceu a senha?" aceita o e-mail do
+   * cadastro (D-48), então a senha provisória precisa funcionar com o mesmo e-mail.
+   * Não requer autenticação prévia (público / self-service).
+   */
+  async resolverEmailDeLogin(email: string): Promise<{ sucesso: boolean; email?: string }> {
+    const { data, error } = await supabase.functions.invoke('admin-usuarios', {
+      body: { acao: 'resolver-email', email: email.trim() },
+    })
+    if (error || !data?.sucesso || !data?.email) return { sucesso: false }
+    return { sucesso: true, email: data.email }
+  },
+
   async signupDocente(
     cpf: string,
     email: string,

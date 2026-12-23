@@ -7,6 +7,7 @@ const auth = vi.hoisted(() => ({
   loading: false,
   role: 'docente',
   profile: null as any,
+  profileLoading: false,
 }))
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => auth }))
 vi.mock('@/hooks/use-login-docentes', () => ({
@@ -36,6 +37,7 @@ function montar(caminho: string) {
 
 describe('Layout com senha provisória pendente (D-48)', () => {
   beforeEach(() => {
+    auth.profileLoading = false
     auth.role = 'docente'
     auth.profile = {
       role: 'docente',
@@ -68,5 +70,13 @@ describe('Layout com senha provisória pendente (D-48)', () => {
     }
     montar('/docentes')
     expect(screen.getByText('Docentes')).not.toBeNull()
+  })
+
+  it('enquanto o perfil não chega, nenhuma tela abre (evita abrir antes de redirecionar)', () => {
+    auth.profile = null
+    auth.profileLoading = true
+    montar('/docentes')
+    expect(screen.queryByText('Docentes')).toBeNull()
+    expect(screen.queryByText('Trocar senha')).toBeNull()
   })
 })
