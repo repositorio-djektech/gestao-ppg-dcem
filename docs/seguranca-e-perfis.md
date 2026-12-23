@@ -64,7 +64,7 @@ A lógica de autorização no cliente é centralizada em funções puras e audit
 | Situação do discente | Docente | Coordenação (suporte, coordenador, auxiliar) |
 | :-- | :-- | :-- |
 | Sem orientador | **Assume a orientação** (`podeAssumirOrientacao`) e passa a editar o discente. | Define o orientador pela edição do discente (F-03). |
-| Com outro orientador | Nada: o docente **não** se inclui como coorientador (D-25). Se for coorientador, vê o discente mas não o edita (D-24). | Altera o orientador principal pela edição do discente e registra coorientadores pela tela Orientações. |
+| Com outro orientador | Pode se registrar como **coorientador** pela tela Orientações, campo Papel (D-52, que supera a D-25 nesse ponto). Coorientador vê o discente mas não o edita (D-24). | Altera o orientador principal pela edição do discente e registra coorientadores pela tela Orientações. |
 | Com ele como orientador | Edita o discente. Não troca o orientador principal. | Idem. |
 
 - Código: `src/services/permissoes.ts`, `src/services/vinculos-orientacao.ts`, `src/lib/discentes/orientador-form.ts`, `src/components/discentes/AcoesVinculoOrientacao.tsx`.
@@ -72,7 +72,7 @@ A lógica de autorização no cliente é centralizada em funções puras e audit
 - - RLS de INSERT (`discentes_insert`, migração `20261104140000`, aplicada em 04/11): o docente insere discente com orientador nulo ou ele mesmo (necessário ao import Lattes feito por docente).
 - Assumir a orientação também cria a orientação principal em `orientacoes` (D-20). O auxiliar pode alterar o orientador principal (D-21).
 - Na troca do orientador principal pela coordenação, a orientação em andamento do anterior é encerrada como cancelada e o novo ganha a principal (D-23). Coorientador não edita o discente (D-24).
-- Em aberto: P-16 (RLS de `orientacoes` aceita flag principal vinda de docente).
+- Em aberto: P-16 (RLS de `orientacoes` aceita flag principal vinda de docente). Os bloqueios do campo Papel (D-52) são de **interface e do serviço no navegador**: a RLS não os impõe, então quem gravar direto na API ainda consegue marcar a flag. Fechar no banco (gatilho) fica junto do P-16.
 
 ### 2.5 Visão restrita do docente (D-25; H-11 a H-14)
 

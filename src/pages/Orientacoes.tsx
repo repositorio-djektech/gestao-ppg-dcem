@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { CrudPage } from '@/components/crud/CrudPage'
 import type { ColumnDef, FieldDef } from '@/components/crud/types'
-import { orientacoesService } from '@/services/orientacoes'
+import { orientacoesService, validarPapelAntesDeSalvar } from '@/services/orientacoes'
 import { docentesService } from '@/services/docentes'
 import { discentesService } from '@/services/discentes'
 import { Badge } from '@/components/ui/badge'
@@ -28,6 +28,7 @@ import {
   campoProjetoVinculadoDoDocente,
 } from '@/components/crud/campos-extras'
 import { aplicarSugestaoTermino } from '@/lib/orientacoes/previsao'
+import { OPCOES_PAPEL_ORIENTACAO, ROTULO_PAPEL, papelDaOrientacao } from '@/lib/orientacoes/papel'
 import { compararNomes } from '@/lib/ordenacao'
 import { FiltroSegmentado } from '@/components/FiltroSegmentado'
 import {
@@ -43,6 +44,7 @@ const emptyForm = {
   docente_id: '',
   discente_id: '',
   tipo: '',
+  papel_orientacao: 'orientador',
   inicio: '',
   fim: '',
   titulo_trabalho: '',
@@ -79,6 +81,11 @@ export default function Orientacoes() {
     [filtroTipo, filtroSituacao],
   )
   const docenteIdLogado = profile?.docente_id
+  // Orientadores já cadastrados dos discentes, para o papel mostrado na lista e a validação (D-52)
+  const [discentesLista, setDiscentesLista] = useState<
+    Array<{ id: number; docente_orientador_id?: number | null }>
+  >([])
+  const docenteMapRef = useRef<Record<string, string>>({})
   // D-27: o docente só vê as próprias orientações e coorientações
   const service = useMemo(
     () => ({
@@ -100,6 +107,24 @@ export default function Orientacoes() {
             ) || String(b.inicio ?? '').localeCompare(String(a.inicio ?? '')),
         )
       },
+      // D-52: confere o papel (orientador/coorientador) antes de gravar e tira os campos de tela
+      create: async (item: Partial<Orientacao>) =>
+        orientacoesService.create(
+          await validarPapelAntesDeSalvar(item, null, (id) => docenteMapRef.current[String(id)]),
+        ),
+      update: async (id: number | string, item: Partial<Orientacao>) =>
+        orientacoesService.update(
+          id,
+          await validarPapelAntesDeSalvar(item, id, (d) => docenteMapRef.current[String(d)]),
+        ),
+    }),
+    [role, docenteIdLogado],
+  )
+  // Docente só grava orientação em seu nome (RLS): o formulário novo já vem com ele
+  const formularioVazio = useMemo(
+    () => ({
+      ...emptyForm,
+      docente_id: role === 'docente' && docenteIdLogado ? String(docenteIdLogado) : '',
     }),
     [role, docenteIdLogado],
   )
@@ -129,8 +154,10 @@ export default function Orientacoes() {
         m[d.id] = d.nome
       })
       setDocenteMap(m)
+      docenteMapRef.current = m
     })
     discentesService.list().then((items: any[]) => {
+      setDiscentesLista(items)
       const m: Record<string, string> = {}
       items.forEach((d) => {
         m[d.id] = d.nome
@@ -141,7 +168,12 @@ export default function Orientacoes() {
   }, [])
 
   const docenteOptionsLoader = async () => {
-    const items = await docentesService.list()
+    const todos = await docentesService.list()
+    // Docente só escolhe a si mesmo (a RLS não deixa gravar em nome de outro)
+    const items =
+      role === 'docente'
+        ? todos.filter((d: any) => Number(d.id) === Number(docenteIdLogado))
+        : todos
     return items.map((d: any) => ({ value: String(d.id), label: d.nome }))
   }
 
@@ -171,6 +203,23 @@ export default function Orientacoes() {
       key: 'docente_id',
       label: 'Docente',
       render: (o) => docenteMap[String(o.docente_id ?? '')] ?? '-',
+    },
+    {
+      key: 'flag_orientador_principal',
+      label: 'Papel',
+      render: (o) => {
+        const papel = papelDaOrientacao(o, discentesLista)
+        return (
+          <Badge
+            variant="secondary"
+            className={`border-0 font-medium whitespace-nowrap ${
+              papel === 'orientador' ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-700'
+            }`}
+          >
+            {ROTULO_PAPEL[papel]}
+          </Badge>
+        )
+      },
     },
     {
       key: 'discente_id',
@@ -230,11 +279,20 @@ export default function Orientacoes() {
     },
     {
       key: 'docente_id',
-      label: 'Docente Orientador',
+      label: 'Docente',
       type: 'select',
       required: true,
       optionsLoader: docenteOptionsLoader,
-      helperText: 'Selecione o docente orientador',
+      helperText: 'Docente que orienta ou coorienta o discente',
+    },
+    {
+      key: 'papel_orientacao',
+      label: 'Papel do docente',
+      type: 'select',
+      required: true,
+      options: OPCOES_PAPEL_ORIENTACAO,
+      helperText:
+        'Coorientação não conta nos indicadores. O orientador principal do discente é definido na aba Discentes; se ele já tem outro orientador, o docente entra como coorientador',
     },
     {
       key: 'discente_id',
@@ -346,8 +404,13 @@ export default function Orientacoes() {
         service={service}
         columns={columns}
         fields={fields}
-        emptyForm={emptyForm}
+        emptyForm={formularioVazio}
         searchKey="tipo"
+        prepararFormularioEdicao={(o) => {
+          // D-52: o papel mostrado é o que os indicadores contam (D-19), não só a flag gravada
+          const papel = papelDaOrientacao(o, discentesLista)
+          return { ...o, papel_orientacao: papel, papel_inicial: papel }
+        }}
         transformSubmitData={(data) => {
           // Envia cancelado (boolean) + datas, nunca um status escolhido pelo usuário.
           // O trigger no backend (ou aplicação do backend) deriva o status definitivo.

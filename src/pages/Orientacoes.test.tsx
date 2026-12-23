@@ -48,6 +48,7 @@ vi.mock('@/services/orientacoes', () => ({
           inicio: '2025-01-01',
           fim: '',
           status: 'ativo',
+          flag_orientador_principal: false,
         },
         {
           id: 4,
@@ -79,7 +80,7 @@ vi.mock('@/services/discentes', () => ({
       Promise.resolve([
         { id: 1, nome: 'Discente Um' },
         { id: 2, nome: 'Discente Dois' },
-        { id: 3, nome: 'Discente Tres' },
+        { id: 3, nome: 'Discente Tres', docente_orientador_id: 10 },
         { id: 4, nome: 'Discente Quatro' },
       ]),
   },
@@ -141,6 +142,22 @@ describe('Orientações: tabela', () => {
     // Discente Quatro: sem início e sem término -> Início, Término e Status viram traço
     const quatro = celulas('Discente Quatro')
     expect(quatro.filter((t) => t === '—').length).toBe(3)
+  })
+})
+
+describe('Orientações: papel do docente (D-52)', () => {
+  it('mostra a coluna Papel: coorientador quando o discente tem outro orientador, senão orientador', async () => {
+    const c = await montar()
+    const cabecalhos = Array.from(c.querySelectorAll('thead th')).map((th) => th.textContent)
+    expect(cabecalhos).toContain('Papel')
+    const papelDe = (nome: string) => {
+      const i = cabecalhos.indexOf('Papel')
+      return linha(c, nome).querySelectorAll('td')[i].textContent
+    }
+    // Docente Vinte com flag false e o discente orientado por outro docente (10)
+    expect(papelDe('Discente Tres')).toBe('Coorientador')
+    // Sem flag nem orientador cadastrado no discente: continua contando como orientador (D-19)
+    expect(papelDe('Discente Um')).toBe('Orientador')
   })
 })
 
