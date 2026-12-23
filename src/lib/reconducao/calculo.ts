@@ -1,5 +1,6 @@
 import { ANO_INICIO, ANO_FIM, extrairAnoNumerico } from '../lattes/quadrienio'
 import { calcularStatusEfetivoOrientacao } from '../orientacoes/status'
+import { ehSupervisaoDePesquisador } from '../orientacoes/tipos'
 import { idsDocentesDaDisciplina } from '../disciplinas/docentes'
 import type {
   Docente,
@@ -309,7 +310,10 @@ export function avaliarDocente(params: DadosParaAvaliacao): AvaliacaoDocenteReco
   // --------------------------------------------------------------------------
   // CRITÉRIO I: Orientaram alunos no P²CEM como orientador principal
   // --------------------------------------------------------------------------
-  const orientacoesDoDocente = orientacoes.filter((ori) => ori.docente_id === docente.id)
+  // Supervisão de pesquisador (pós-doutorado) não é orientação de discente (D-55).
+  const orientacoesDoDocente = orientacoes.filter(
+    (ori) => ori.docente_id === docente.id && !ehSupervisaoDePesquisador(ori),
+  )
 
   const orientacoesPrincipaisNoPeriodo = orientacoesDoDocente.filter((ori) => {
     const isPrincipal = ori.flag_orientador_principal === true

@@ -97,6 +97,18 @@ function mesAnoAtingido(valor: unknown, hoje: Date = new Date()): boolean {
   return p.ano * 12 + p.mes <= hoje.getFullYear() * 12 + (hoje.getMonth() + 1)
 }
 
+// Cópia de ehTipoPosDoutorado (src/lib/orientacoes/tipos.ts): a função não importa de src/ (D-55).
+function ehTipoPosDoutorado(tipo: unknown): boolean {
+  return (
+    String(tipo ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, '-') === 'pos-doutorado'
+  )
+}
+
 function normalizarCurso(valor: unknown): 'Mestrado' | 'Doutorado' | null {
   const t = String(valor ?? '')
     .normalize('NFD')
@@ -527,16 +539,22 @@ export const REGRAS_ORIENTACOES_EDGE: RegraLacunaDef[] = [
   {
     id: 'orientacao_sem_discente',
     tabela: 'orientacoes',
-    campos: ['discente_id'],
-    descricao: 'Orientação sem discente vinculado',
+    campos: ['discente_id', 'pesquisador_id'],
+    descricao: 'Orientação sem discente (ou pesquisador) vinculado',
     severidade: 'critica',
     grupo: 'Acadêmico',
     avaliar: (ori) => {
-      const tem =
-        ori.discente_id === null || ori.discente_id === undefined || Number(ori.discente_id) <= 0
+      // Pós-doutorado liga a um pesquisador, não a um discente (D-55).
+      const posDoc = ehTipoPosDoutorado(ori.tipo)
+      const alvo = posDoc ? ori.pesquisador_id : ori.discente_id
+      const tem = alvo === null || alvo === undefined || Number(alvo) <= 0
       return {
         temLacuna: tem,
-        motivo: tem ? 'Discente orientado não vinculado' : undefined,
+        motivo: tem
+          ? posDoc
+            ? 'Pesquisador supervisionado não vinculado'
+            : 'Discente orientado não vinculado'
+          : undefined,
       }
     },
   },
@@ -1038,7 +1056,7 @@ Deno.serve(async (req: Request) => {
       supabase
         .from('orientacoes')
         .select(
-          'id, tipo, inicio, fim, status, cancelado, flag_orientador_principal, docente_id, discente_id',
+          'id, tipo, inicio, fim, status, cancelado, flag_orientador_principal, docente_id, discente_id, pesquisador_id',
         ),
       supabase
         .from('projetos_pesquisa')

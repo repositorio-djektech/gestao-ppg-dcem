@@ -383,6 +383,26 @@ describe('Regras de Lacunas - Etapa 1', () => {
       expect(lacDoc.severidade).toBe('critica')
     })
 
+    describe('orientação sem pessoa vinculada (D-55)', () => {
+      const regra = REGRAS_ORIENTACOES.find((r) => r.id === 'orientacao_sem_discente')!
+      const base = { id: 1, docente_id: 1, tipo: 'Mestrado' } as any
+
+      it('mestrado sem discente é lacuna; com discente não', () => {
+        expect(regra.avaliar({ ...base, discente_id: null }).motivo).toBe(
+          'Discente orientado não vinculado',
+        )
+        expect(regra.avaliar({ ...base, discente_id: 3 }).temLacuna).toBe(false)
+      })
+
+      it('pós-doutorado pede o pesquisador, não o discente', () => {
+        const posDoc = { ...base, tipo: 'Pós-Doutorado', discente_id: null }
+        expect(regra.avaliar({ ...posDoc, pesquisador_id: null }).motivo).toBe(
+          'Pesquisador supervisionado não vinculado',
+        )
+        expect(regra.avaliar({ ...posDoc, pesquisador_id: 5 }).temLacuna).toBe(false)
+      })
+    })
+
     describe('orientações de mestrado e doutorado: datas (D-34)', () => {
       const base = {
         id: 1,

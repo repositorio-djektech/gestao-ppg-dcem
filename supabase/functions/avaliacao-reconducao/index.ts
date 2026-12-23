@@ -135,7 +135,7 @@ Deno.serve(async (req: Request) => {
       supabase
         .from('orientacoes')
         .select(
-          'id, tipo, inicio, fim, status, cancelado, data_defesa, flag_orientador_principal, docente_id, discente_id',
+          'id, tipo, inicio, fim, status, cancelado, data_defesa, flag_orientador_principal, docente_id, discente_id, pesquisador_id',
         ),
       supabase.from('disciplinas').select('id, nome, codigo, creditos, ano_semestre, docente_id'),
       supabase

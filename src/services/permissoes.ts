@@ -36,7 +36,7 @@ export interface ContextoPermissaoRegistro {
  * - docente:
  *   - Não pode criar em docentes, eventos, impacto_social, linhas_pesquisa, mobilidade_docente,
  *     premiacoes, ppg, usuarios, qualis.
- *   - Pode criar em discentes, egressos, orientacoes, disciplinas, projetos_pesquisa, publicacoes,
+ *   - Pode criar em discentes, pesquisadores (D-55), egressos, orientacoes, disciplinas, projetos_pesquisa, publicacoes,
  *     iniciacao_cientifica, patentes e producao_tecnica (a RLS exige vincular ao próprio docente;
  *     em patentes e produção técnica o vínculo é gravado logo depois, D-27).
  */
@@ -52,6 +52,7 @@ export function podeCriarNaTabela(
     if (!docenteId) return false
     const tabelasCriacaoDocente: string[] = [
       'discentes',
+      'pesquisadores',
       'egressos',
       'orientacoes',
       'disciplinas',
@@ -99,6 +100,10 @@ export function podeEditarRegistro(
           Number(registro.docente_orientador_id) === docIdNum ||
           Boolean(contexto?.isOrientadorVinculado)
         )
+
+      case 'pesquisadores':
+        // D-55: pesquisadores que ele supervisiona (a RLS repete a regra)
+        return Number(registro.docente_supervisor_id) === docIdNum
 
       case 'egressos':
         // Egressos onde é o docente_orientador_id
@@ -256,6 +261,10 @@ export function podeExcluirRegistro(
 
       case 'discentes':
         // RLS discentes_delete_staff: docente NUNCA pode excluir discente
+        return false
+
+      case 'pesquisadores':
+        // RLS pesquisadores_delete_staff: docente NUNCA pode excluir pesquisador
         return false
 
       case 'egressos':

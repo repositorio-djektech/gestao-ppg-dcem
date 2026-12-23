@@ -4,6 +4,7 @@ import { calcularStatusEfetivoOrientacao } from '@/lib/orientacoes/status'
 import { supabase } from '@/lib/supabase/client'
 import { ErroDeValidacao } from '@/lib/erros'
 import { flagDoPapel, validarPapelOrientacao, type PapelOrientacao } from '@/lib/orientacoes/papel'
+import { ehTipoPosDoutorado } from '@/lib/orientacoes/tipos'
 
 const baseOrientacoesService = createCrudService<Orientacao>({
   table: 'orientacoes',
@@ -70,6 +71,30 @@ export async function validarPapelAntesDeSalvar(
 ): Promise<Partial<Orientacao>> {
   const { papel_orientacao: papel, papel_inicial: papelInicial, ...resto } = item
   if (!papel) return resto
+
+  // D-55: pós-doutorado liga a um pesquisador (nunca a um discente); os outros tipos, só a discente
+  if (ehTipoPosDoutorado(resto.tipo)) {
+    if (!resto.pesquisador_id) {
+      throw new ErroDeValidacao(
+        'Escolha o pesquisador supervisionado nesta orientação de pós-doutorado.',
+      )
+    }
+    const resultado = validarPapelOrientacao({
+      papel,
+      papelInicial,
+      docenteId: resto.docente_id,
+      tipo: resto.tipo,
+      orientadorDoDiscenteId: null,
+      outras: [],
+    })
+    if (resultado.ok === false) throw new ErroDeValidacao(resultado.mensagem)
+    return { ...resto, discente_id: null, flag_orientador_principal: flagDoPapel(papel) }
+  }
+  if (papel === 'supervisor') {
+    throw new ErroDeValidacao('O papel Supervisor vale só para orientações do tipo Pós-Doutorado.')
+  }
+  resto.pesquisador_id = null
+
   if (resto.discente_id) {
     const [discente, outras] = await Promise.all([
       supabase

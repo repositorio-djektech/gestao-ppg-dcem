@@ -1,5 +1,5 @@
 /** Busca geral do header: pessoas (docentes e discentes) pelo nome, sem acento nem caixa. */
-export type TipoPessoa = 'docente' | 'discente'
+export type TipoPessoa = 'docente' | 'discente' | 'pesquisador'
 
 export interface PessoaBusca {
   id: number
@@ -38,12 +38,17 @@ export function buscarPessoas(
     })
     .map(({ p }) => p)
 
-  const contagem: Record<TipoPessoa, number> = { docente: 0, discente: 0 }
+  const contagem: Record<TipoPessoa, number> = { docente: 0, discente: 0, pesquisador: 0 }
   return achadas.filter((p) => ++contagem[p.tipo] <= limitePorTipo)
 }
 
 /** Rota para a qual a pessoa escolhida leva; a tela abre já filtrada pelo nome (`busca`). */
 export function rotaDaPessoa(pessoa: PessoaBusca): string {
-  const base = pessoa.tipo === 'docente' ? '/docentes' : '/discentes'
+  const base =
+    pessoa.tipo === 'docente'
+      ? '/docentes'
+      : pessoa.tipo === 'pesquisador'
+        ? '/pesquisadores'
+        : '/discentes'
   return `${base}?busca=${encodeURIComponent(pessoa.nome)}`
 }

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   flagDoPapel,
+  opcoesDePapel,
+  papelAoMudarTipo,
   papelDaOrientacao,
   validarPapelOrientacao,
   type EntradaValidacaoPapel,
@@ -172,5 +174,52 @@ describe('D-52 — editar sem mudar o papel não revalida o registro antigo', ()
       validarPapelOrientacao({ ...base, papelInicial: 'coorientador', orientadorDoDiscenteId: B })
         .ok,
     ).toBe(false)
+  })
+})
+
+describe('D-55 — papel Supervisor (pós-doutorado)', () => {
+  it('pós-doutorado só oferece Supervisor; os outros tipos não oferecem', () => {
+    expect(opcoesDePapel('Pós-Doutorado').map((o) => o.value)).toEqual(['supervisor'])
+    expect(opcoesDePapel('Mestrado').map((o) => o.value)).toEqual(['orientador', 'coorientador'])
+  })
+
+  it('mudar o tipo ajusta o papel: pós-doutorado fixa Supervisor, sair volta a Orientador', () => {
+    expect(papelAoMudarTipo('Pós-Doutorado', 'orientador')).toBe('supervisor')
+    expect(papelAoMudarTipo('Mestrado', 'supervisor')).toBe('orientador')
+    expect(papelAoMudarTipo('Mestrado', 'coorientador')).toBe('coorientador')
+    expect(papelAoMudarTipo('Doutorado', '')).toBe('orientador')
+  })
+
+  it('a orientação de pós-doutorado é Supervisor e grava a flag de responsável', () => {
+    expect(papelDaOrientacao({ tipo: 'Pós-Doutorado', docente_id: 1 }, [])).toBe('supervisor')
+    expect(flagDoPapel('supervisor')).toBe(true)
+  })
+
+  it('Supervisor em outro tipo é recusado; pós-doutorado com outro papel também', () => {
+    const r1 = validarPapelOrientacao({
+      ...base,
+      tipo: 'Mestrado',
+      papel: 'supervisor',
+      orientadorDoDiscenteId: null,
+    })
+    expect(r1.ok).toBe(false)
+    const r2 = validarPapelOrientacao({
+      ...base,
+      tipo: 'Pós-Doutorado',
+      papel: 'orientador',
+      orientadorDoDiscenteId: null,
+    })
+    expect(r2.ok).toBe(false)
+  })
+
+  it('pós-doutorado como Supervisor passa sem olhar discente', () => {
+    expect(
+      validarPapelOrientacao({
+        ...base,
+        tipo: 'Pós-Doutorado',
+        papel: 'supervisor',
+        orientadorDoDiscenteId: null,
+      }),
+    ).toEqual({ ok: true })
   })
 })

@@ -71,7 +71,7 @@ export async function obterIndicadoresCapes(
       supabase
         .from('orientacoes')
         .select(
-          'id, tipo, inicio, fim, status, cancelado, data_defesa, flag_orientador_principal, docente_id, discente_id',
+          'id, tipo, inicio, fim, status, cancelado, data_defesa, flag_orientador_principal, docente_id, discente_id, pesquisador_id',
         ),
 
       // 3. Disciplinas (com nível)

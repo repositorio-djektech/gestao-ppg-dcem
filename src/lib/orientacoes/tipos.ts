@@ -48,6 +48,25 @@ export function ehTipoIniciacao(tipo: unknown): boolean {
   return codigoDeTipoOrientacao(tipo) !== null
 }
 
+/** Tipo da orientação de pós-doutorado (D-55): a pessoa é um pesquisador e o papel é Supervisor. */
+export const TIPO_POS_DOUTORADO = 'Pós-Doutorado'
+
+/** A orientação é de pós-doutorado? Liga a um pesquisador, não a um discente (D-55). */
+export function ehTipoPosDoutorado(tipo: unknown): boolean {
+  return normalizar(tipo).replace(/[\s]+/g, '-') === 'pos-doutorado'
+}
+
+/**
+ * A orientação é a supervisão de um pesquisador (pós-doutorado)? Ela não é orientação de discente e
+ * não conta em ORI, ATD, SO, PSA e DP4A (D-55). Vale pelo tipo ou pela ligação com o pesquisador.
+ */
+export function ehSupervisaoDePesquisador(o: {
+  tipo?: unknown
+  pesquisador_id?: number | null
+}): boolean {
+  return ehTipoPosDoutorado(o.tipo) || (o.pesquisador_id ?? null) !== null
+}
+
 /** Opções do campo "Tipo de Orientação / Nível" em Orientações: níveis do programa e os três tipos de iniciação. */
 export const OPCOES_TIPO_ORIENTACAO: Array<{ value: string; label: string }> = [
   'Mestrado',

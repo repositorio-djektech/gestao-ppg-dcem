@@ -12,6 +12,7 @@ import type {
 } from '@/types/database'
 import { exibirMesAno, mesAnoAtingido, parseMesAno } from '@/lib/datas/mes-ano'
 import { normalizarCurso } from '@/lib/filtros/segmentos'
+import { ehTipoPosDoutorado } from '@/lib/orientacoes/tipos'
 import type {
   RegraLacuna,
   ResumoRegraLacuna,
@@ -456,16 +457,22 @@ export const REGRAS_ORIENTACOES: RegraLacuna<Orientacao>[] = [
   {
     id: 'orientacao_sem_discente',
     tabela: 'orientacoes',
-    campos: ['discente_id'],
-    descricao: 'Orientação sem discente vinculado',
+    campos: ['discente_id', 'pesquisador_id'],
+    descricao: 'Orientação sem discente (ou pesquisador) vinculado',
     severidade: 'critica',
     grupo: 'Acadêmico',
     avaliar: (ori) => {
-      const tem =
-        ori.discente_id === null || ori.discente_id === undefined || Number(ori.discente_id) <= 0
+      // Pós-doutorado liga a um pesquisador, não a um discente (D-55).
+      const posDoc = ehTipoPosDoutorado(ori.tipo)
+      const alvo = posDoc ? ori.pesquisador_id : ori.discente_id
+      const tem = alvo === null || alvo === undefined || Number(alvo) <= 0
       return {
         temLacuna: tem,
-        motivo: tem ? 'Discente orientado não vinculado' : undefined,
+        motivo: tem
+          ? posDoc
+            ? 'Pesquisador supervisionado não vinculado'
+            : 'Discente orientado não vinculado'
+          : undefined,
       }
     },
   },

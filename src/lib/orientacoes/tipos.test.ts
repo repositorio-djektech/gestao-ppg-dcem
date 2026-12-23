@@ -4,6 +4,8 @@ import {
   codigoDeTipoOrientacao,
   tipoOrientacaoDeCodigo,
   ehTipoIniciacao,
+  ehTipoPosDoutorado,
+  ehSupervisaoDePesquisador,
   OPCOES_TIPO_ORIENTACAO,
 } from './tipos'
 
@@ -61,5 +63,22 @@ describe('Tipos de iniciação (D-30)', () => {
       expect.arrayContaining(['Mestrado', 'Doutorado', 'Pós-Doutorado', 'TCC / Graduação']),
     )
     expect(new Set(valores).size).toBe(valores.length)
+  })
+})
+
+describe('D-55 — pós-doutorado e supervisão de pesquisador', () => {
+  it('ehTipoPosDoutorado ignora acento, caixa e espaços', () => {
+    expect(ehTipoPosDoutorado('Pós-Doutorado')).toBe(true)
+    expect(ehTipoPosDoutorado('POS-DOUTORADO')).toBe(true)
+    expect(ehTipoPosDoutorado(' pos doutorado ')).toBe(true)
+    expect(ehTipoPosDoutorado('Doutorado')).toBe(false)
+    expect(ehTipoPosDoutorado(null)).toBe(false)
+  })
+
+  it('ehSupervisaoDePesquisador vale pelo tipo ou pela ligação com o pesquisador', () => {
+    expect(ehSupervisaoDePesquisador({ tipo: 'Pós-Doutorado' })).toBe(true)
+    expect(ehSupervisaoDePesquisador({ tipo: 'Mestrado', pesquisador_id: 3 })).toBe(true)
+    expect(ehSupervisaoDePesquisador({ tipo: 'Mestrado', pesquisador_id: null })).toBe(false)
+    expect(ehSupervisaoDePesquisador({ tipo: 'Mestrado' })).toBe(false)
   })
 })

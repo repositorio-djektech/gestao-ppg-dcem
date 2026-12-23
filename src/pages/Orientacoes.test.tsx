@@ -85,6 +85,11 @@ vi.mock('@/services/discentes', () => ({
       ]),
   },
 }))
+vi.mock('@/services/pesquisadores', () => ({
+  pesquisadoresService: {
+    list: () => Promise.resolve([{ id: 1, nome: 'Pesquisador Um' }]),
+  },
+}))
 vi.mock('@/lib/supabase/client', () => ({ supabase: { from: () => ({}), auth: {} } }))
 
 import Orientacoes from './Orientacoes'

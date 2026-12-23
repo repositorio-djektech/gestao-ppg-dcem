@@ -162,6 +162,23 @@ export type Discente = {
   docente_orientador_id?: number | null
 }
 
+/** Pós-doutorando supervisionado por docente do programa (D-55). Não é discente. */
+export type Pesquisador = {
+  id: number
+  nome: string
+  data_ingresso: string
+  /** Conclusão em AAAA-MM (mesmo nome de Discentes, D-29). */
+  ano_conclusao: string
+  status: 'em_andamento' | 'concluido' | 'desligado'
+  docente_supervisor_id?: number | null
+  /** Nome do supervisor, preenchido ao escolher o docente (mesmo formato do orientador). */
+  supervisor: string
+  link_lattes: string | null
+  link_comprovacao: string | null
+  observacoes: string | null
+  created_at?: string
+}
+
 export type EgressoAtuacaoSetor =
   | 'ensino_superior'
   | 'instituicao_pesquisa'
@@ -195,6 +212,8 @@ export type Orientacao = {
   id: number
   docente_id: number | null
   discente_id: number | null
+  /** Pós-doutorado (D-55): a orientação liga a um pesquisador, não a um discente. */
+  pesquisador_id?: number | null
   tipo: string
   inicio: string
   fim: string

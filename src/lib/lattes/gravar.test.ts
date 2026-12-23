@@ -79,6 +79,7 @@ function createMockSupabaseClient(initialState?: {
     papel: string
     [key: string]: unknown
   }>
+  pesquisadores?: Array<{ id: number; nome: string; [key: string]: unknown }>
 }) {
   let nextId = 500
 
@@ -92,6 +93,7 @@ function createMockSupabaseClient(initialState?: {
     producao_tecnica: [...(initialState?.producao_tecnica || [])],
     patentes: [...(initialState?.patentes || [])],
     eventos: [...(initialState?.eventos || [])],
+    pesquisadores: [...(initialState?.pesquisadores || [])],
   }
 
   const insertCalls: Record<string, any[]> = {
@@ -104,6 +106,7 @@ function createMockSupabaseClient(initialState?: {
     producao_tecnica: [],
     patentes: [],
     eventos: [],
+    pesquisadores: [],
   }
 
   const updateCalls: Record<string, any[]> = {
@@ -116,6 +119,7 @@ function createMockSupabaseClient(initialState?: {
     producao_tecnica: [],
     patentes: [],
     eventos: [],
+    pesquisadores: [],
   }
 
   const mockClient = {
@@ -1067,5 +1071,76 @@ describe('Serviço de Gravação Lattes - Subetapa 2A (Offline / Mocks)', () => 
       })
       expect(relatorio.erros).toHaveLength(0)
     })
+  })
+})
+
+describe('D-55 — orientação de pós-doutorado grava pesquisador, não discente', () => {
+  const posDoc: OrientacaoParaGravar = {
+    docente_id: 1,
+    discente_nome: 'Pesquisadora Ficticia',
+    tipo: 'Pós-Doutorado',
+    inicio: '2025-02',
+    fim: '',
+    status: 'em_andamento',
+    flag_orientador_principal: false,
+  }
+  const docentes = [{ id: 1, nome: 'Docente Um', id_lattes: null }]
+
+  it('cria o pesquisador e liga a orientação a ele (sem discente)', async () => {
+    const { client, database, insertCalls } = createMockSupabaseClient({ docentes })
+    const res = await gravarOrientacoes([posDoc], client)
+    expect(res.erros).toEqual([])
+    expect(insertCalls.discentes).toHaveLength(0)
+    expect(insertCalls.pesquisadores).toHaveLength(1)
+    expect(insertCalls.pesquisadores[0]).toMatchObject({
+      nome: 'Pesquisadora Ficticia',
+      status: 'em_andamento',
+      docente_supervisor_id: 1,
+    })
+    const ori = database.orientacoes[0]
+    expect(ori.discente_id).toBeNull()
+    expect(ori.pesquisador_id).toBe(database.pesquisadores[0].id)
+    // O supervisor é o responsável: a flag fica verdadeira mesmo vindo falsa do Lattes
+    expect(ori.flag_orientador_principal).toBe(true)
+  })
+
+  it('reaproveita o pesquisador já cadastrado e não duplica a orientação ao reimportar', async () => {
+    const { client, database, insertCalls } = createMockSupabaseClient({
+      docentes,
+      pesquisadores: [{ id: 9, nome: 'Pesquisadora Ficticia' }],
+    })
+    await gravarOrientacoes([posDoc], client)
+    await gravarOrientacoes([posDoc], client)
+    expect(insertCalls.pesquisadores).toHaveLength(0)
+    expect(database.orientacoes).toHaveLength(1)
+    expect(database.orientacoes[0].pesquisador_id).toBe(9)
+  })
+
+  it('concluída: o pesquisador nasce concluído, nunca vira egresso', async () => {
+    const { client, insertCalls } = createMockSupabaseClient({ docentes })
+    await gravarOrientacoes(
+      [{ ...posDoc, status: 'concluido', inicio: '2023-02', fim: '2024-02' }],
+      client,
+    )
+    expect(insertCalls.pesquisadores[0].status).toBe('concluido')
+    expect(insertCalls.discentes).toHaveLength(0)
+  })
+
+  it('Mestrado segue criando discente e sem pesquisador_id', async () => {
+    const { client, database, insertCalls } = createMockSupabaseClient({ docentes })
+    await gravarOrientacoes(
+      [
+        {
+          ...posDoc,
+          tipo: 'Mestrado',
+          discente_nome: 'Aluna Ficticia',
+          flag_orientador_principal: true,
+        },
+      ],
+      client,
+    )
+    expect(insertCalls.pesquisadores).toHaveLength(0)
+    expect(insertCalls.discentes).toHaveLength(1)
+    expect(database.orientacoes[0].pesquisador_id ?? null).toBeNull()
   })
 })

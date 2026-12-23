@@ -41,6 +41,10 @@ export interface FieldDef {
     | 'month'
   options?: { value: string; label: string }[]
   optionsLoader?: () => Promise<{ value: string; label: string }[]>
+  /** Opções que dependem do que já foi preenchido no formulário (têm prioridade sobre `options`). */
+  opcoesDoForm?: (formData: Record<string, any>) => { value: string; label: string }[]
+  /** Campo condicional: só aparece (e só é exigido) quando devolve true. Sem isso, sempre aparece. */
+  visivelQuando?: (formData: Record<string, any>) => boolean
   required?: boolean
   placeholder?: string
   helperText?: string

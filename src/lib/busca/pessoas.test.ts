@@ -34,4 +34,9 @@ describe('rotaDaPessoa', () => {
     expect(rotaDaPessoa(pessoas[0])).toBe('/docentes?busca=Jos%C3%A9%20da%20Silva')
     expect(rotaDaPessoa(pessoas[2])).toBe('/discentes?busca=Maria%20Jos%C3%A9%20Lima')
   })
+  it('pesquisador leva a Pesquisadores (D-55)', () => {
+    expect(rotaDaPessoa({ id: 9, nome: 'Rita Prado', tipo: 'pesquisador' })).toBe(
+      '/pesquisadores?busca=Rita%20Prado',
+    )
+  })
 })

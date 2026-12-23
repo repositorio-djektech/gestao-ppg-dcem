@@ -12,6 +12,7 @@ import Login from '@/pages/Login'
 import Dashboard from '@/pages/Dashboard'
 import Docentes from '@/pages/Docentes'
 import Discentes from '@/pages/Discentes'
+import Pesquisadores from '@/pages/Pesquisadores'
 import Egressos from '@/pages/Egressos'
 import Orientacoes from '@/pages/Orientacoes'
 import Disciplinas from '@/pages/Disciplinas'
@@ -127,6 +128,7 @@ const App = () => {
                   <Route path="/politicas-afirmativas" element={<PoliticasAfirmativas />} />
                   <Route path="/docentes" element={<Docentes />} />
                   <Route path="/discentes" element={<Discentes />} />
+                  <Route path="/pesquisadores" element={<Pesquisadores />} />
                   <Route path="/egressos" element={<Egressos />} />
                   <Route path="/orientacoes" element={<Orientacoes />} />
                   <Route path="/disciplinas" element={<Disciplinas />} />

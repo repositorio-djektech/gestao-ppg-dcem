@@ -87,7 +87,7 @@ Armazena o corpo docente vinculado ao programa (Permanentes, Colaboradores, Visi
 
 #### `discentes`
 
-Registra os discentes de mestrado e doutorado do programa.
+Registra os discentes de mestrado e doutorado do programa (e os alunos de IC, `Graduação`). **Pós-Doutorado não é discente (D-55):** o gatilho `trg_discentes_sem_posdoc` recusa `tipo_curso` pós-doutorado; esses cadastros ficam em `pesquisadores`.
 
 - `id`: `bigint PRIMARY KEY`
 - `nome`: `text NOT NULL`
@@ -179,13 +179,27 @@ Tabela de perfis que estende `auth.users` do Supabase.
 
 ### 2.2 Formação e Ensino
 
+#### `pesquisadores`
+
+Pesquisadores em pós-doutorado (D-55, H-43, migração `20261223140000`). **Sem CPF nem outros dados pessoais.** Página `/pesquisadores`, grupo Pessoas.
+
+- `id`: `bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
+- `nome`: `text NOT NULL`
+- `data_ingresso`: `text DEFAULT ''` — `AAAA-MM`
+- `ano_conclusao`: `text DEFAULT ''` — `AAAA-MM`; fonte do status, como em discentes (D-29)
+- `status`: `text` — `'em_andamento'`, `'concluido'`, `'desligado'` (efetivo calculado na leitura)
+- `docente_supervisor_id`: `bigint REFERENCES docentes(id) ON DELETE SET NULL` e `supervisor`: `text` — mesmo formato do orientador de discentes (D-11)
+- `link_lattes`, `link_comprovacao`, `observacoes`, `created_at`
+- RLS: leitura a autenticados; INSERT/UPDATE para equipe ou docente com `docente_supervisor_id` nulo/próprio; DELETE só equipe. Coautoria em publicação usa `publicacoes_coautores_programa.pesquisador_id` (tipo `'pesquisador'`).
+
 #### `orientacoes`
 
 Orientações de mestrado, doutorado, pós-doutorado, IC e TCC.
 
 - `id`: `bigint PRIMARY KEY`
 - `docente_id`: `bigint REFERENCES docentes(id)`
-- `discente_id`: `bigint REFERENCES discentes(id)`
+- `discente_id`: `bigint REFERENCES discentes(id)` — nulo no pós-doutorado
+- `pesquisador_id`: `bigint REFERENCES pesquisadores(id) ON DELETE SET NULL` — só no tipo Pós-Doutorado (D-55); `CHECK orientacoes_discente_ou_pesquisador` impede os dois ao mesmo tempo. O papel é **Supervisor** e a flag `flag_orientador_principal` fica `true`. Fica fora de ORI, ATD, SO, PSA e DP4A
 - `tipo`: `text DEFAULT ''` — Nível (`'Mestrado'`, `'Doutorado'`, etc.)
 - `inicio`: `text DEFAULT ''` — mês e ano, gravado `AAAA-MM` (D-29)
 - `fim`: `text DEFAULT ''` — mês e ano de término, `AAAA-MM`; vazio = em andamento (D-29)

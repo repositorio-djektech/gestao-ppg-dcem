@@ -226,6 +226,17 @@ export function calcularStatusEfetivoOrientacao(
   return 'em_andamento'
 }
 
+// Cópia de ehSupervisaoDePesquisador (src/lib/orientacoes/tipos.ts): a função não importa de src/ (D-55).
+function ehSupervisaoDePesquisador(o: any): boolean {
+  const tipo = String(o?.tipo ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+  return tipo === 'pos-doutorado' || (o?.pesquisador_id ?? null) !== null
+}
+
 // Orientação concluída (mesmo critério de isMestradoConcluido/isDoutoradoConcluido em calculo.ts).
 function orientacaoConcluida(ori: any): boolean {
   const statusEfetivo =
@@ -314,7 +325,10 @@ export function avaliarDocenteLogica(params: {
   const categoria = docente.categoria || null
 
   // 1. Critério I: Orientador principal de alunos no programa no quadriênio
-  const orientacoesDoDocente = orientacoes.filter((ori) => ori.docente_id === docente.id)
+  // Supervisão de pesquisador (pós-doutorado) não é orientação de discente (D-55).
+  const orientacoesDoDocente = orientacoes.filter(
+    (ori) => ori.docente_id === docente.id && !ehSupervisaoDePesquisador(ori),
+  )
   const orientacoesPrincipaisNoPeriodo = orientacoesDoDocente.filter((ori) => {
     const isPrincipal = ori.flag_orientador_principal === true
     const noPeriodo = orientacaoVigenteNoPeriodo(ori, anoInicio, anoFim)

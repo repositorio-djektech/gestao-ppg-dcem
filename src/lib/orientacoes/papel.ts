@@ -1,5 +1,6 @@
 import { ehCoorientacao } from '@/lib/orientacoes/principal'
 import { normalizarCurso } from '@/lib/filtros/segmentos'
+import { ehTipoPosDoutorado } from '@/lib/orientacoes/tipos'
 
 /**
  * Papel do docente na orientação (D-52): orientador (principal) ou coorientador. Grava
@@ -10,7 +11,7 @@ import { normalizarCurso } from '@/lib/filtros/segmentos'
  * conta como orientação principal quando o discente não tem outro orientador. Assim a tela mostra o
  * que o sistema de fato conta, e o significado do registro não muda sem ninguém perceber.
  */
-export type PapelOrientacao = 'orientador' | 'coorientador'
+export type PapelOrientacao = 'orientador' | 'coorientador' | 'supervisor'
 
 export const OPCOES_PAPEL_ORIENTACAO: Array<{
   value: PapelOrientacao
@@ -23,9 +24,37 @@ export const OPCOES_PAPEL_ORIENTACAO: Array<{
 export const ROTULO_PAPEL: Record<PapelOrientacao, string> = {
   orientador: 'Orientador',
   coorientador: 'Coorientador',
+  supervisor: 'Supervisor',
+}
+
+/**
+ * D-55: o pós-doutorado tem um único papel, Supervisor, e os outros tipos nunca o oferecem. A
+ * orientação de pós-doutorado liga a um pesquisador (não a um discente).
+ */
+export const OPCOES_PAPEL_SUPERVISOR: Array<{ value: PapelOrientacao; label: string }> = [
+  { value: 'supervisor', label: 'Supervisor' },
+]
+
+/** Opções do campo Papel para o tipo escolhido. */
+export function opcoesDePapel(tipo: unknown): Array<{ value: PapelOrientacao; label: string }> {
+  return ehTipoPosDoutorado(tipo) ? OPCOES_PAPEL_SUPERVISOR : OPCOES_PAPEL_ORIENTACAO
+}
+
+/**
+ * Papel do formulário depois de mudar o tipo: pós-doutorado fixa Supervisor; ao sair dele, volta a
+ * Orientador; nos demais casos mantém o que estava escolhido.
+ */
+export function papelAoMudarTipo(
+  tipo: unknown,
+  papelAtual: PapelOrientacao | '' | null | undefined,
+): PapelOrientacao {
+  if (ehTipoPosDoutorado(tipo)) return 'supervisor'
+  if (!papelAtual || papelAtual === 'supervisor') return 'orientador'
+  return papelAtual
 }
 
 type OrientacaoParaPapel = {
+  tipo?: string | null
   docente_id?: number | null
   discente_id?: number | null
   flag_orientador_principal?: boolean
@@ -36,12 +65,14 @@ export function papelDaOrientacao(
   orientacao: OrientacaoParaPapel,
   discentes: DiscenteParaPapel[] | undefined,
 ): PapelOrientacao {
+  if (ehTipoPosDoutorado(orientacao.tipo)) return 'supervisor'
   return ehCoorientacao(orientacao, discentes) ? 'coorientador' : 'orientador'
 }
 
 /** Valor da flag que o papel escolhido grava. */
 export function flagDoPapel(papel: PapelOrientacao): boolean {
-  return papel === 'orientador'
+  // Orientador e supervisor são o responsável principal; só a coorientação grava `false` (D-52, D-55)
+  return papel !== 'coorientador'
 }
 
 export interface OrientacaoDoMesmoDiscente {
@@ -83,6 +114,18 @@ function encerrada(o: OrientacaoDoMesmoDiscente): boolean {
  * Editar sem mudar o papel não é revalidado: o registro antigo segue como está.
  */
 export function validarPapelOrientacao(e: EntradaValidacaoPapel): ResultadoValidacaoPapel {
+  // D-55: Supervisor é só do pós-doutorado, e o pós-doutorado só tem esse papel
+  const posDoutorado = ehTipoPosDoutorado(e.tipo)
+  if (e.papel === 'supervisor' && !posDoutorado) {
+    return {
+      ok: false,
+      mensagem: 'O papel Supervisor vale só para orientações do tipo Pós-Doutorado.',
+    }
+  }
+  if (posDoutorado && e.papel !== 'supervisor') {
+    return { ok: false, mensagem: 'Em pós-doutorado o papel do docente é Supervisor.' }
+  }
+  if (posDoutorado) return { ok: true }
   if (e.papelInicial && e.papelInicial === e.papel) return { ok: true }
   const eu = Number(e.docenteId)
   const principalCadastro = Number(e.orientadorDoDiscenteId)

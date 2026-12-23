@@ -10,7 +10,7 @@ import {
 } from '../reconducao/calculo'
 import { calcularStatusEfetivoOrientacao } from '../orientacoes/status'
 import { filtrarOrientacoesPrincipais } from '../orientacoes/principal'
-import { ehTipoIniciacao } from '../orientacoes/tipos'
+import { ehSupervisaoDePesquisador, ehTipoIniciacao } from '../orientacoes/tipos'
 import { calcularResumoJdpPrograma } from './jdp'
 import { idsDocentesDaDisciplina } from '../disciplinas/docentes'
 import type { Docente, Orientacao, Disciplina, Publicacao, Patente } from '@/types/database'
@@ -372,7 +372,11 @@ export function calcularTodosIndicadores(
   })
 
   // Coorientação não conta em ORI, ATD, SO, PSA e DP4A (P-12): todos usam só orientações principais.
-  const orientacoesPrincipais = filtrarOrientacoesPrincipais(dados.orientacoes, dados.discentes)
+  // Supervisão de pesquisador (pós-doutorado) também não conta: pesquisador não é discente (D-55).
+  const orientacoesPrincipais = filtrarOrientacoesPrincipais(
+    dados.orientacoes.filter((o) => !ehSupervisaoDePesquisador(o)),
+    dados.discentes,
+  )
 
   // IC, IT e IE (D-30) são de graduação: não contam em SO nem em DP4A, que falam de orientações do programa.
   // A iniciação entra no NICT, pela tabela Iniciações. A cópia espelhada em Orientações é só de consulta.

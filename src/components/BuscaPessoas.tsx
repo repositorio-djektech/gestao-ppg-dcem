@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { GraduationCap, Search, Users } from 'lucide-react'
+import { GraduationCap, Microscope, Search, Users } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { buscarPessoas, rotaDaPessoa, type PessoaBusca } from '@/lib/busca/pessoas'
@@ -119,12 +119,18 @@ export function BuscaPessoas() {
             >
               {p.tipo === 'docente' ? (
                 <GraduationCap className="h-4 w-4 shrink-0" />
+              ) : p.tipo === 'pesquisador' ? (
+                <Microscope className="h-4 w-4 shrink-0" />
               ) : (
                 <Users className="h-4 w-4 shrink-0" />
               )}
               <span className="truncate flex-1">{p.nome}</span>
               <span className="text-[10px] uppercase tracking-wide text-slate-400 shrink-0">
-                {p.tipo === 'docente' ? 'Docente' : 'Discente'}
+                {p.tipo === 'docente'
+                  ? 'Docente'
+                  : p.tipo === 'pesquisador'
+                    ? 'Pesquisador'
+                    : 'Discente'}
               </span>
             </li>
           ))}

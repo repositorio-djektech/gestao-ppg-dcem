@@ -118,7 +118,7 @@ src/
 - Executa as inserções e atualizações com isolamento por seção (`try/catch` individual por categoria).
 - **Docentes:** Atualiza via chave primária `id_lattes` estável (16 dígitos); se não existir, tenta correspondência por nome exato e salva o `id_lattes`.
 - **Publicações:** Deduplica por título normalizado + ano contra o banco de dados.
-- **Orientações:** Vincula ao `docente_id`. Se o orientando não existir na tabela `discentes`, um novo registro é automaticamente cadastrado (status `ativo`, curso derivado do nível do trabalho).
+- **Orientações:** Vincula ao `docente_id`. Se o orientando não existir na tabela `discentes`, um novo registro é automaticamente cadastrado (status `ativo`, curso derivado do nível do trabalho). **Pós-doutorado (D-55):** o orientando é gravado em `pesquisadores` (não em discentes), a orientação leva `pesquisador_id` e o papel Supervisor; não vira egresso.
 - **Bancas:** Normaliza tipos aceitos pelo banco (`Mestrado`, `Doutorado`, `Qualificação`) e cria discente caso não cadastrado.
 - **Projetos de Pesquisa:** Identifica coordenador por `NRO-ID-CNPQ` ou nome do docente, mapeia financiador para `orgao_fomento` e deduplica por título.
 - **Premiações, Produção Técnica, Patentes e Eventos:** Persistem conforme constraints da base (tipos válidos, campos de autor e formatação), evitando duplicação.

@@ -131,6 +131,39 @@ describe('Serviço de Permissões por Linha e Tabela (permissoes.ts)', () => {
     })
   })
 
+  describe('Papel Docente - Tabela "pesquisadores" (D-55)', () => {
+    it('pode criar quando tem vínculo com um docente', () => {
+      expect(podeCriarNaTabela('docente', 'pesquisadores', DOCENTE_LOGADO_ID)).toBe(true)
+      expect(podeCriarNaTabela('docente', 'pesquisadores', null)).toBe(false)
+    })
+
+    it('só edita pesquisadores que supervisiona', () => {
+      expect(
+        podeEditarRegistro('docente', DOCENTE_LOGADO_ID, 'pesquisadores', {
+          id: 1,
+          docente_supervisor_id: DOCENTE_LOGADO_ID,
+        }),
+      ).toBe(true)
+      expect(
+        podeEditarRegistro('docente', DOCENTE_LOGADO_ID, 'pesquisadores', {
+          id: 2,
+          docente_supervisor_id: OUTRO_DOCENTE_ID,
+        }),
+      ).toBe(false)
+    })
+
+    it('nunca exclui; a coordenação e o auxiliar seguem a regra de staff', () => {
+      expect(
+        podeExcluirRegistro('docente', DOCENTE_LOGADO_ID, 'pesquisadores', {
+          id: 1,
+          docente_supervisor_id: DOCENTE_LOGADO_ID,
+        }),
+      ).toBe(false)
+      expect(podeExcluirRegistro('coordenador', null, 'pesquisadores', { id: 1 })).toBe(true)
+      expect(podeExcluirRegistro('auxiliar', null, 'pesquisadores', { id: 1 })).toBe(false)
+    })
+  })
+
   describe('Papel Docente - Tabela "egressos"', () => {
     it('pode criar novos egressos quando autenticado como docente com vínculo', () => {
       expect(podeCriarNaTabela('docente', 'egressos', DOCENTE_LOGADO_ID)).toBe(true)

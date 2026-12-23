@@ -36,7 +36,7 @@ Implementadas em `src/lib/lacunas/regras.ts` (16 críticas e 18 de atenção; o 
 |  | `publicacao_sem_periodico` | Publicação sem periódico | Atenção | Produção |
 |  | `publicacao_jcr_sem_docente_vinculado` | Publicação JCR ≥ 1,0 sem docente vinculado | Atenção | Produção |
 | **`orientacoes`** | `orientacao_sem_docente` | Orientação sem docente vinculado | Crítica | Acadêmico |
-|  | `orientacao_sem_discente` | Orientação sem discente vinculado | Crítica | Acadêmico |
+|  | `orientacao_sem_discente` | Orientação sem discente (ou, no pós-doutorado, sem pesquisador) vinculado | Crítica | Acadêmico |
 |  | `orientacao_sem_periodo` | Orientação sem período de início | Atenção | Acadêmico |
 |  | `orientacao_sem_termino_previsto` | Orientação de mestrado/doutorado sem término previsto | Atenção | Acadêmico |
 |  | `orientacao_inicio_igual_termino` | Orientação de mestrado/doutorado com início igual ao término (valor provisório do Lattes) | Atenção | Acadêmico |

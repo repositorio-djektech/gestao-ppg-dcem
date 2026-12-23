@@ -4,6 +4,7 @@ import type { ColumnDef, FieldDef } from '@/components/crud/types'
 import { orientacoesService, validarPapelAntesDeSalvar } from '@/services/orientacoes'
 import { docentesService } from '@/services/docentes'
 import { discentesService } from '@/services/discentes'
+import { pesquisadoresService } from '@/services/pesquisadores'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
@@ -22,13 +23,18 @@ import {
 } from '@/lib/orientacoes/exibicao'
 import { useAuth } from '@/hooks/use-auth'
 import { mapaIngressoPorDiscente, aplicarDiscenteNoForm } from '@/lib/orientacoes/inicio'
-import { OPCOES_TIPO_ORIENTACAO } from '@/lib/orientacoes/tipos'
+import { OPCOES_TIPO_ORIENTACAO, ehTipoPosDoutorado } from '@/lib/orientacoes/tipos'
 import {
   campoLinhaVinculada,
   campoProjetoVinculadoDoDocente,
 } from '@/components/crud/campos-extras'
 import { aplicarSugestaoTermino } from '@/lib/orientacoes/previsao'
-import { OPCOES_PAPEL_ORIENTACAO, ROTULO_PAPEL, papelDaOrientacao } from '@/lib/orientacoes/papel'
+import {
+  ROTULO_PAPEL,
+  opcoesDePapel,
+  papelAoMudarTipo,
+  papelDaOrientacao,
+} from '@/lib/orientacoes/papel'
 import { compararNomes } from '@/lib/ordenacao'
 import { FiltroSegmentado } from '@/components/FiltroSegmentado'
 import { visaoRestritaDoDocente } from '@/lib/usuarios/avaliador'
@@ -44,6 +50,7 @@ import {
 const emptyForm = {
   docente_id: '',
   discente_id: '',
+  pesquisador_id: '',
   tipo: '',
   papel_orientacao: 'orientador',
   inicio: '',
@@ -136,6 +143,9 @@ export default function Orientacoes() {
   // Orientação aberta no diálogo de detalhes (TCC e produção do discente, P-35)
   const [detalhe, setDetalhe] = useState<Orientacao | null>(null)
   const [discenteMap, setDiscenteMap] = useState<Record<string, string>>({})
+  // Pós-doutorado (D-55): a pessoa da orientação é um pesquisador, não um discente
+  const [pesquisadorMap, setPesquisadorMap] = useState<Record<string, string>>({})
+  const [pesquisadorIngressoMap, setPesquisadorIngressoMap] = useState<Record<string, string>>({})
   // Mês e ano de ingresso de cada discente: vira o início da orientação ao escolher o discente (D-28)
   const [discenteIngressoMap, setDiscenteIngressoMap] = useState<Record<string, string>>({})
 
@@ -167,6 +177,13 @@ export default function Orientacoes() {
       setDiscenteMap(m)
       setDiscenteIngressoMap(mapaIngressoPorDiscente(items))
     })
+    pesquisadoresService
+      .list()
+      .then((items) => {
+        setPesquisadorMap(Object.fromEntries(items.map((p) => [String(p.id), p.nome])))
+        setPesquisadorIngressoMap(mapaIngressoPorDiscente(items))
+      })
+      .catch(() => {})
   }, [])
 
   const docenteOptionsLoader = async () => {
@@ -183,6 +200,15 @@ export default function Orientacoes() {
     const items = await discentesService.list()
     return items.map((d: any) => ({ value: String(d.id), label: d.nome }))
   }
+
+  const pesquisadorOptionsLoader = async () => {
+    const items = await pesquisadoresService.list()
+    return items.map((p) => ({ value: String(p.id), label: p.nome }))
+  }
+
+  /** Nome da pessoa da orientação: discente ou, no pós-doutorado, o pesquisador. */
+  const nomeDaPessoa = (o: Orientacao): string =>
+    discenteMap[String(o.discente_id ?? '')] ?? pesquisadorMap[String(o.pesquisador_id ?? '')] ?? ''
 
   const columns: ColumnDef<Orientacao>[] = [
     {
@@ -215,7 +241,11 @@ export default function Orientacoes() {
           <Badge
             variant="secondary"
             className={`border-0 font-medium whitespace-nowrap ${
-              papel === 'orientador' ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-700'
+              papel === 'coorientador'
+                ? 'bg-amber-50 text-amber-700'
+                : papel === 'supervisor'
+                  ? 'bg-teal-50 text-teal-700'
+                  : 'bg-indigo-50 text-indigo-700'
             }`}
           >
             {ROTULO_PAPEL[papel]}
@@ -225,8 +255,8 @@ export default function Orientacoes() {
     },
     {
       key: 'discente_id',
-      label: 'Discente',
-      render: (o) => discenteMap[String(o.discente_id ?? '')] ?? '-',
+      label: 'Discente / Pesquisador',
+      render: (o) => nomeDaPessoa(o) || '-',
     },
     {
       key: 'inicio',
@@ -276,8 +306,13 @@ export default function Orientacoes() {
       required: true,
       options: OPCOES_TIPO_ORIENTACAO,
       // Mestrado e doutorado sugerem o término (24 e 48 meses), sem sobrescrever o que foi digitado
+      // D-55: pós-doutorado fixa o papel Supervisor e pede um pesquisador; sair dele volta ao padrão
       onValueChangeWithFormData: (valor, formAtual) =>
-        aplicarSugestaoTermino(formAtual, { ...formAtual, tipo: valor }),
+        aplicarSugestaoTermino(formAtual, {
+          ...formAtual,
+          tipo: valor,
+          papel_orientacao: papelAoMudarTipo(valor, formAtual.papel_orientacao),
+        }),
     },
     {
       key: 'docente_id',
@@ -285,22 +320,23 @@ export default function Orientacoes() {
       type: 'select',
       required: true,
       optionsLoader: docenteOptionsLoader,
-      helperText: 'Docente que orienta ou coorienta o discente',
+      helperText: 'Docente que orienta, coorienta ou, no pós-doutorado, supervisiona',
     },
     {
       key: 'papel_orientacao',
       label: 'Papel do docente',
       type: 'select',
       required: true,
-      options: OPCOES_PAPEL_ORIENTACAO,
+      opcoesDoForm: (f) => opcoesDePapel(f.tipo),
       helperText:
-        'Coorientação não conta nos indicadores. O orientador principal do discente é definido na aba Discentes; se ele já tem outro orientador, o docente entra como coorientador',
+        'Coorientação não conta nos indicadores. O orientador principal do discente é definido na aba Discentes; se ele já tem outro orientador, o docente entra como coorientador. No pós-doutorado o papel é sempre Supervisor',
     },
     {
       key: 'discente_id',
       label: 'Discente Orientando',
       type: 'select',
       required: true,
+      visivelQuando: (f) => !ehTipoPosDoutorado(f.tipo),
       optionsLoader: discenteOptionsLoader,
       helperText: 'Selecione o discente orientando',
       // O início da orientação vem do mês e ano de ingresso do discente (pode ser alterado depois)
@@ -309,6 +345,23 @@ export default function Orientacoes() {
           formAtual,
           aplicarDiscenteNoForm(formAtual, valor, discenteIngressoMap),
         ),
+    },
+    {
+      key: 'pesquisador_id',
+      label: 'Pesquisador Supervisionado',
+      type: 'select',
+      required: true,
+      visivelQuando: (f) => ehTipoPosDoutorado(f.tipo),
+      optionsLoader: pesquisadorOptionsLoader,
+      helperText: 'Pós-doutorando cadastrado na página Pesquisadores',
+      onValueChangeWithFormData: (valor, formAtual) =>
+        aplicarSugestaoTermino(formAtual, {
+          ...formAtual,
+          pesquisador_id: valor,
+          ...(pesquisadorIngressoMap[String(valor)]
+            ? { inicio: pesquisadorIngressoMap[String(valor)] }
+            : {}),
+        }),
     },
     {
       key: 'inicio',
@@ -425,7 +478,7 @@ export default function Orientacoes() {
         }}
         customFilterItem={(o, termo, normalizar) => {
           const docNome = o.docente_id ? docenteMap[String(o.docente_id)] : ''
-          const discNome = o.discente_id ? discenteMap[String(o.discente_id)] : ''
+          const discNome = nomeDaPessoa(o)
           const stEfetivo =
             o.status_efetivo ||
             calcularStatusEfetivoOrientacao({
@@ -503,7 +556,7 @@ export default function Orientacoes() {
       <DetalhesOrientacaoDialog
         orientacao={detalhe}
         docenteNome={detalhe ? docenteMap[String(detalhe.docente_id ?? '')] : undefined}
-        discenteNome={detalhe ? discenteMap[String(detalhe.discente_id ?? '')] : undefined}
+        discenteNome={detalhe ? nomeDaPessoa(detalhe) || undefined : undefined}
         projetoTitulo={detalhe?.projeto_id ? projetoMap[String(detalhe.projeto_id)] : undefined}
         linhaNome={
           detalhe?.linha_pesquisa_id ? linhaMap[String(detalhe.linha_pesquisa_id)] : undefined

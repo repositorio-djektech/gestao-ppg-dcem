@@ -115,7 +115,7 @@ export async function obterRelatorioLacunas(
       supabase
         .from('orientacoes')
         .select(
-          'id, tipo, inicio, fim, status, cancelado, flag_orientador_principal, docente_id, discente_id, link_comprovacao, observacoes',
+          'id, tipo, inicio, fim, status, cancelado, flag_orientador_principal, docente_id, discente_id, pesquisador_id, link_comprovacao, observacoes',
         ),
       supabase
         .from('projetos_pesquisa')

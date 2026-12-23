@@ -33,7 +33,7 @@ A lógica de autorização no cliente é centralizada em funções puras e audit
 - **`suporte`, `coordenador`, `auxiliar`:** Podem criar novos registros em todas as tabelas.
 - **`capes`:** Não pode criar registros em nenhuma tabela.
 - **`docente`:**
-  - Pode criar em tabelas onde a produção acadêmica pode ser atrelada ao seu `docente_id`: `discentes`, `egressos`, `orientacoes`, `disciplinas`, `projetos_pesquisa`, `publicacoes`, `iniciacao_cientifica`.
+  - Pode criar em tabelas onde a produção acadêmica pode ser atrelada ao seu `docente_id`: `discentes`, `pesquisadores`, `egressos`, `orientacoes`, `disciplinas`, `projetos_pesquisa`, `publicacoes`, `iniciacao_cientifica`.
   - **Bloqueado** para tabelas institucionais e cadastros globais: `docentes`, `eventos`, `impacto_social`, `linhas_pesquisa`, `mobilidade_docente`, `patentes`, `premiacoes`, `producao_tecnica`, `ppg`, `usuarios`, `qualis`.
 
 ### 2.2 Permissão de Edição (`podeEditarRegistro`)
@@ -42,6 +42,7 @@ A lógica de autorização no cliente é centralizada em funções puras e audit
 - **`capes`:** Não pode editar nenhum registro.
 - **`docente`:** Apenas registros nos quais há comprovação de vínculo com ele:
   - `docentes`: Apenas o seu próprio registro (`registro.id === docenteId`).
+  - `pesquisadores` (D-55): onde é o `docente_supervisor_id`; sem supervisor, o docente pode assumir ao editar. Nunca exclui.
   - `discentes` e `egressos`: Onde é o `docente_orientador_id`. Para discente **sem orientador**, o docente se define orientador pela ação "Assumir orientação" (ver 2.4) e só então edita.
   - `orientacoes`: Onde é o `docente_id`.
   - `disciplinas`: Onde é o `docente_id` ou integrante da equipe docente.

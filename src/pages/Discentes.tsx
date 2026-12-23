@@ -627,7 +627,6 @@ export default function Discentes() {
         options: [
           { value: 'Mestrado', label: 'Mestrado' },
           { value: 'Doutorado', label: 'Doutorado' },
-          { value: 'Pós-Doutorado', label: 'Pós-Doutorado' },
           { value: 'Graduação', label: 'Graduação (aluno de IC)' },
         ],
         placeholder: 'Selecione o nível...',

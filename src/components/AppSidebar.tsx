@@ -22,6 +22,7 @@ import { rotuloDoPapel } from '@/lib/usuarios/cargo'
 import { usePedidosSenhaAbertos } from '@/hooks/use-pedidos-senha'
 import {
   Accessibility,
+  Microscope,
   LayoutDashboard,
   AlertTriangle,
   Award,
@@ -173,6 +174,11 @@ const navSections: NavSection[] = [
         label: 'Discentes',
         href: '/discentes',
         icon: <Users className="h-5 w-5 shrink-0" />,
+      },
+      {
+        label: 'Pesquisadores',
+        href: '/pesquisadores',
+        icon: <Microscope className="h-5 w-5 shrink-0" />,
       },
       {
         label: 'Egressos',

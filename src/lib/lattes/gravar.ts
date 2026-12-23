@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase/client'
 import { normalizarTitulo } from './dedupe'
 import { anoDeMesAno, normalizarMesAno } from '@/lib/datas/mes-ano'
 import { prepararDiscenteParaGravar } from '@/lib/discentes/status'
-import { ehTipoIniciacao } from '@/lib/orientacoes/tipos'
+import { ehTipoIniciacao, ehTipoPosDoutorado } from '@/lib/orientacoes/tipos'
 import { normalizarNomePessoa, normalizarTituloAcademico } from '@/lib/normalizacao'
 
 /** O Lattes só traz o ano: vira fevereiro daquele ano (`AAAA-02`, D-29). Texto sem formato fica como está. */
@@ -1152,7 +1152,8 @@ export interface ExtrasDiscenteImportado {
 /** Curso da ficha de discente criada para a iniciação científica (D-44). */
 export const TIPO_CURSO_GRADUACAO = 'Graduação'
 
-const TIPOS_CURSO_DISCENTE = ['Mestrado', 'Doutorado', 'Pós-Doutorado']
+// Pós-Doutorado não é discente: vira pesquisador (D-55).
+const TIPOS_CURSO_DISCENTE = ['Mestrado', 'Doutorado']
 
 /**
  * Resolve ou cria um discente pelo nome no banco Supabase.
@@ -1283,6 +1284,64 @@ export async function resolverOuCriarDiscente(
   return { id: rec.id, criado: true }
 }
 
+interface PesquisadorExistenteBanco {
+  id: number
+  nome: string
+}
+
+/** Dados do Lattes que completam a ficha do pesquisador criado pela importação (D-55). */
+export interface ExtrasPesquisadorImportado {
+  concluida?: boolean
+  anoConclusaoMesAno?: string | null
+  dataIngresso?: string | null
+  docenteSupervisorId?: number | null
+  supervisorNome?: string
+}
+
+/**
+ * Resolve ou cria um pesquisador (pós-doutorado) pelo nome (D-55). Nome normalizado, sem acentos.
+ * Se não existe, cria com status em andamento (ou concluído, se o Lattes traz a conclusão) e o
+ * docente que importa como supervisor.
+ */
+export async function resolverOuCriarPesquisador(
+  nome: string,
+  cache: {
+    porNomeNormalizado: Map<string, PesquisadorExistenteBanco>
+    lista: PesquisadorExistenteBanco[]
+  },
+  client: SupabaseClientLike = (globalThis as any).__SUPABASE_CLIENT__ || supabase,
+  extras: ExtrasPesquisadorImportado = {},
+): Promise<{ id: number; criado: boolean } | null> {
+  const nomeLimpo = nome.trim()
+  if (!nomeLimpo) return null
+  const chave = normalizarTitulo(nomeLimpo)
+  const existente = cache.porNomeNormalizado.get(chave)
+  if (existente) return { id: existente.id, criado: false }
+
+  const concluida = Boolean(extras.concluida && extras.anoConclusaoMesAno)
+  const payload = {
+    nome: nomeLimpo,
+    data_ingresso: extras.dataIngresso ? mesAnoDoLattes(extras.dataIngresso) : '',
+    ano_conclusao: concluida ? (extras.anoConclusaoMesAno ?? '') : '',
+    status: concluida ? 'concluido' : 'em_andamento',
+    docente_supervisor_id: extras.docenteSupervisorId ?? null,
+    supervisor: extras.supervisorNome || '',
+    observacoes: 'Cadastrado automaticamente via importação Lattes',
+  }
+  const { data, error } = await (client as any)
+    .from('pesquisadores')
+    .insert([payload])
+    .select('id, nome')
+    .single()
+  if (error || !data) {
+    throw new Error(error?.message || 'Não foi possível criar o pesquisador.')
+  }
+  const rec: PesquisadorExistenteBanco = { id: data.id, nome: data.nome }
+  cache.lista.push(rec)
+  cache.porNomeNormalizado.set(chave, rec)
+  return { id: rec.id, criado: true }
+}
+
 /**
  * Mês de conclusão (`AAAA-MM`) de uma orientação concluída. O parser preenche `data_defesa` com
  * 31/12 quando o Lattes só traz o ano; essa data inventada não vale: nesse caso usa o término
@@ -1336,7 +1395,7 @@ export async function gravarOrientacoes(
   const { data: existentesOri, error: errOri } = await (client as any)
     .from('orientacoes')
     .select(
-      'id, docente_id, discente_id, tipo, inicio, fim, status, titulo_trabalho, observacoes, link_comprovacao, data_defesa, cancelado',
+      'id, docente_id, discente_id, pesquisador_id, tipo, inicio, fim, status, titulo_trabalho, observacoes, link_comprovacao, data_defesa, cancelado',
     )
 
   if (errOri) {
@@ -1370,6 +1429,19 @@ export async function gravarOrientacoes(
   }
   for (const d of cacheDiscentes.lista) {
     if (d.nome) cacheDiscentes.porNomeNormalizado.set(normalizarTitulo(d.nome), d)
+  }
+
+  // 2b. Pesquisadores (pós-doutorado, D-55). Se a tabela não responde, só as orientações de
+  // pós-doutorado são recusadas (com o motivo); as demais seguem.
+  const { data: existentesPesq, error: errPesq } = await (client as any)
+    .from('pesquisadores')
+    .select('id, nome')
+  const cachePesquisadores = {
+    lista: (errPesq ? [] : existentesPesq || []) as PesquisadorExistenteBanco[],
+    porNomeNormalizado: new Map<string, PesquisadorExistenteBanco>(),
+  }
+  for (const p of cachePesquisadores.lista) {
+    if (p.nome) cachePesquisadores.porNomeNormalizado.set(normalizarTitulo(p.nome), p)
   }
 
   // 3. Egressos já cadastrados (para não duplicar)
@@ -1414,6 +1486,7 @@ export async function gravarOrientacoes(
     id: number
     docente_id: number | null
     discente_id: number | null
+    pesquisador_id?: number | null
     tipo: string
     inicio: string
     fim?: string | null
@@ -1429,9 +1502,16 @@ export async function gravarOrientacoes(
   // Orientações não canceladas por docente+discente+tipo (em andamento ou concluídas): quando a chave
   // pelo ano do início não casa, o par (e o título) identifica a mesma orientação (D-46)
   const orientacoesPorPar = new Map<string, OriExistente[]>()
+  // A pessoa orientada é um discente ou, no pós-doutorado, um pesquisador (D-55): ids de tabelas
+  // diferentes não podem colidir na chave.
+  const pessoaDaOrientacao = (o: {
+    discente_id?: number | null
+    pesquisador_id?: number | null
+  }): number | string | null =>
+    o.pesquisador_id ? `p${o.pesquisador_id}` : (o.discente_id ?? null)
   const chaveOrientacao = (
     docenteId: number | null | undefined,
-    discenteId: number | null | undefined,
+    discenteId: number | string | null | undefined,
     tipo: string,
     inicio: unknown,
     titulo: string,
@@ -1444,9 +1524,13 @@ export async function gravarOrientacoes(
   }
   for (const o of listaExistentesOri) {
     const titulo = o.titulo_trabalho || tituloDeObservacoes(o.observacoes)
-    mapaOriExistentes.set(chaveOrientacao(o.docente_id, o.discente_id, o.tipo, o.inicio, titulo), o)
+    const pessoaExistente = pessoaDaOrientacao(o)
+    mapaOriExistentes.set(
+      chaveOrientacao(o.docente_id, pessoaExistente, o.tipo, o.inicio, titulo),
+      o,
+    )
     if (!o.cancelado && o.status !== 'cancelado') {
-      const par = `${o.docente_id || 0}_${o.discente_id || 0}_${normalizarTitulo(o.tipo || '')}`
+      const par = `${o.docente_id || 0}_${pessoaExistente || 0}_${normalizarTitulo(o.tipo || '')}`
       orientacoesPorPar.set(par, [...(orientacoesPorPar.get(par) || []), o])
     }
   }
@@ -1466,6 +1550,7 @@ export async function gravarOrientacoes(
       (docenteId ? docentePorId.get(docenteId)?.nome : null) || ori.docente_nome || ''
 
     const tipoFinal = ori.tipo || 'Mestrado'
+    const posDoc = ehTipoPosDoutorado(tipoFinal)
     const concluida = ori.status === 'concluido'
     const principal = ori.flag_orientador_principal !== false
     const mesConclusao = concluida ? mesConclusaoDaOrientacao(ori) : null
@@ -1476,9 +1561,46 @@ export async function gravarOrientacoes(
         ? tipoFinal
         : ''
 
+    // Pós-doutorado: a pessoa é um pesquisador (D-55), nunca um discente.
+    let pesquisadorId: number | null = null
+    if (posDoc) {
+      if (errPesq) {
+        erros.push({
+          tabela: 'orientacoes',
+          item: `${ori.discente_nome} (${tipoFinal})`,
+          mensagem: `Não foi possível consultar os pesquisadores: ${errPesq.message || 'erro desconhecido'}`,
+        })
+        contagem.ignorados++
+        continue
+      }
+      try {
+        const resPesq = await resolverOuCriarPesquisador(
+          ori.discente_nome || '',
+          cachePesquisadores,
+          client,
+          {
+            concluida,
+            anoConclusaoMesAno: mesConclusao,
+            dataIngresso: concluida ? null : ori.inicio || null,
+            docenteSupervisorId: docenteId,
+            supervisorNome: nomeDocente,
+          },
+        )
+        if (resPesq) pesquisadorId = resPesq.id
+      } catch (e) {
+        erros.push({
+          tabela: 'orientacoes',
+          item: `${ori.discente_nome} (${tipoFinal})`,
+          mensagem: `Não foi possível cadastrar o pesquisador: ${e instanceof Error ? e.message : 'erro desconhecido'}`,
+        })
+        contagem.ignorados++
+        continue
+      }
+    }
+
     // Resolver discente_id
-    let discenteId: number | null = ori.discente_id ?? null
-    if (!discenteId && ori.discente_nome) {
+    let discenteId: number | null = posDoc ? null : (ori.discente_id ?? null)
+    if (!posDoc && !discenteId && ori.discente_nome) {
       try {
         const resDisc = await resolverOuCriarDiscente(ori.discente_nome, cacheDiscentes, client, {
           concluida,
@@ -1545,9 +1667,10 @@ export async function gravarOrientacoes(
         ? mesAnoDoLattes(ori.ano_referencia)
         : ''
     const tituloImportado = (ori.titulo_trabalho || '').trim()
+    const pessoaChave: number | string | null = posDoc ? `p${pesquisadorId}` : discenteId
     const chaveDedupe = chaveOrientacao(
       docenteId,
-      discenteId,
+      pessoaChave,
       tipoFinal,
       inicioFinal,
       tituloImportado,
@@ -1558,7 +1681,7 @@ export async function gravarOrientacoes(
     // ao ingresso do discente). Então a orientação é a do mesmo docente + discente + tipo, concluída ou
     // não, e o título desempata: atualiza em vez de duplicar.
     if (!existente && !iniciacao) {
-      const par = `${docenteId || 0}_${discenteId || 0}_${normalizarTitulo(tipoFinal)}`
+      const par = `${docenteId || 0}_${pessoaChave || 0}_${normalizarTitulo(tipoFinal)}`
       existente = escolherOrientacaoDoPar(orientacoesPorPar.get(par) || [], tituloImportado)
     }
 
@@ -1569,11 +1692,13 @@ export async function gravarOrientacoes(
       status: ori.status || 'ativo',
       docente_id: docenteId,
       discente_id: discenteId,
+      pesquisador_id: pesquisadorId,
       link_comprovacao: ori.link_comprovacao || '',
       observacoes: ori.observacoes || '',
       titulo_trabalho: tituloImportado,
       data_defesa: ori.data_defesa ?? null,
-      flag_orientador_principal: ori.flag_orientador_principal ?? false,
+      // Quem supervisiona pesquisador é sempre o responsável (papel Supervisor, D-55)
+      flag_orientador_principal: posDoc ? true : (ori.flag_orientador_principal ?? false),
     }
 
     let gravada = false
@@ -1585,6 +1710,7 @@ export async function gravarOrientacoes(
         tipo: payload.tipo,
         docente_id: payload.docente_id,
         discente_id: payload.discente_id,
+        pesquisador_id: payload.pesquisador_id,
         flag_orientador_principal: payload.flag_orientador_principal,
       }
       if (vazio(existente.inicio)) atualizacao.inicio = payload.inicio
@@ -1621,7 +1747,7 @@ export async function gravarOrientacoes(
       const { data: insData, error: insErr } = await (client as any)
         .from('orientacoes')
         .insert([payload])
-        .select('id, docente_id, discente_id, tipo, inicio')
+        .select('id, docente_id, discente_id, pesquisador_id, tipo, inicio')
         .single()
 
       if (insErr) {
@@ -1643,7 +1769,7 @@ export async function gravarOrientacoes(
           } as OriExistente
           mapaOriExistentes.set(chaveDedupe, inserida)
           if (!iniciacao) {
-            const par = `${docenteId || 0}_${discenteId || 0}_${normalizarTitulo(tipoFinal)}`
+            const par = `${docenteId || 0}_${pessoaChave || 0}_${normalizarTitulo(tipoFinal)}`
             orientacoesPorPar.set(par, [...(orientacoesPorPar.get(par) || []), inserida])
           }
         }

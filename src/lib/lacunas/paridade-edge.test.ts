@@ -48,6 +48,7 @@ describe('Edge Function relatorio-lacunas × regras locais', () => {
       'tipo_curso',
       'cancelado',
       'flag_orientador_principal',
+      'pesquisador_id',
     ]) {
       expect(fonteEdge).toContain(coluna)
     }

@@ -92,3 +92,57 @@ describe('D-52 — validarPapelAntesDeSalvar', () => {
     expect(r).toEqual({ docente_id: 10, discente_id: 1 })
   })
 })
+
+describe('D-55 — pós-doutorado liga a um pesquisador', () => {
+  const posDoc = (extra: Record<string, any> = {}) => ({
+    docente_id: 10,
+    pesquisador_id: 5,
+    discente_id: 99,
+    tipo: 'Pós-Doutorado',
+    papel_orientacao: 'supervisor' as const,
+    ...extra,
+  })
+
+  it('grava o pesquisador, zera o discente e a flag de responsável', async () => {
+    const r: any = await validarPapelAntesDeSalvar(posDoc(), null)
+    expect(r.pesquisador_id).toBe(5)
+    expect(r.discente_id).toBeNull()
+    expect(r.flag_orientador_principal).toBe(true)
+    expect(r).not.toHaveProperty('papel_orientacao')
+  })
+
+  it('sem pesquisador lança ErroDeValidacao', async () => {
+    await expect(
+      validarPapelAntesDeSalvar(posDoc({ pesquisador_id: null }), null),
+    ).rejects.toBeInstanceOf(ErroDeValidacao)
+  })
+
+  it('pós-doutorado com papel diferente de Supervisor lança ErroDeValidacao', async () => {
+    await expect(
+      validarPapelAntesDeSalvar(posDoc({ papel_orientacao: 'orientador' }), null),
+    ).rejects.toBeInstanceOf(ErroDeValidacao)
+  })
+
+  it('Supervisor em orientação de mestrado lança ErroDeValidacao', async () => {
+    await expect(
+      validarPapelAntesDeSalvar(
+        { docente_id: 10, discente_id: 1, tipo: 'Mestrado', papel_orientacao: 'supervisor' },
+        null,
+      ),
+    ).rejects.toBeInstanceOf(ErroDeValidacao)
+  })
+
+  it('nos outros tipos o pesquisador é sempre limpo', async () => {
+    const r: any = await validarPapelAntesDeSalvar(
+      {
+        docente_id: 10,
+        discente_id: 1,
+        tipo: 'Mestrado',
+        pesquisador_id: 5,
+        papel_orientacao: 'orientador',
+      },
+      null,
+    )
+    expect(r.pesquisador_id).toBeNull()
+  })
+})
