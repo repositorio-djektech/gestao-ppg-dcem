@@ -15,6 +15,8 @@ import {
 } from '@/services/senhas'
 import type { Role } from '@/types/database'
 
+const INTERVALO_MS = 60_000
+
 const ROTULO_STATUS = {
   aberto: 'Aberto',
   atendido: 'Atendido',
@@ -41,12 +43,15 @@ export default function PedidosSenha() {
   const [erro, setErro] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [gerada, setGerada] = useState<SenhaGerada | null>(null)
+  const [atualizadoEm, setAtualizadoEm] = useState<Date | null>(null)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
     setErro(null)
     try {
       setPedidos(await listarPedidosSenha())
+      setAtualizadoEm(new Date())
+      avisarPedidosSenhaMudaram()
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível carregar os pedidos.')
     } finally {
@@ -56,6 +61,14 @@ export default function PedidosSenha() {
 
   useEffect(() => {
     void carregar()
+    // Pedido novo aparece sem precisar clicar: recarrega a cada minuto e ao voltar para a aba.
+    const recarregar = () => void carregar()
+    const timer = window.setInterval(recarregar, INTERVALO_MS)
+    window.addEventListener('focus', recarregar)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', recarregar)
+    }
   }, [carregar])
 
   async function gerar(pedido: PedidoSenha) {
@@ -94,11 +107,10 @@ export default function PedidosSenha() {
     }
   }
 
-  // A lista só recarrega quando o painel da senha fecha: se o pedido saísse de "Abertos" ao gerar,
-  // o painel (e a senha) sumiriam junto.
+  // Ao fechar o painel da senha, o pedido atendido sai de "Abertos". O painel fica fora da lista,
+  // então a recarga automática não o fecha.
   function fecharPainel() {
     setGerada(null)
-    avisarPedidosSenhaMudaram()
     void carregar()
   }
 
@@ -118,10 +130,20 @@ export default function PedidosSenha() {
             pessoalmente) antes de gerar a senha provisória.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={carregar} disabled={carregando}>
-          <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-          Atualizar
-        </Button>
+        <div className="flex items-center gap-3">
+          {atualizadoEm && (
+            <span className="text-xs text-muted-foreground" aria-live="polite">
+              Atualizado às {atualizadoEm.toLocaleTimeString('pt-BR')}
+            </span>
+          )}
+          <Button variant="outline" size="sm" onClick={carregar} disabled={carregando}>
+            <RefreshCw
+              className={`mr-2 h-4 w-4 ${carregando ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            {carregando ? 'Atualizando…' : 'Atualizar'}
+          </Button>
+        </div>
       </header>
 
       {erro && (

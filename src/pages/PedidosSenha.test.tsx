@@ -111,4 +111,23 @@ describe('PedidosSenha (D-48)', () => {
     await waitFor(() => expect(svc.dispensarPedidoSenha).toHaveBeenCalledWith('p1'))
     await waitFor(() => expect(svc.listarPedidosSenha).toHaveBeenCalledTimes(2))
   })
+
+  it('Atualizar busca de novo, mostra o pedido que chegou e avisa o contador do menu', async () => {
+    svc.listarPedidosSenha.mockResolvedValueOnce([])
+    render(<PedidosSenha />)
+    expect(await screen.findByText('Nenhum pedido aberto.')).not.toBeNull()
+    expect(screen.getByText(/Atualizado às/)).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+    expect(await screen.findByTestId('pedido-aberto')).not.toBeNull()
+    expect(svc.listarPedidosSenha).toHaveBeenCalledTimes(2)
+    expect(svc.avisarPedidosSenhaMudaram).toHaveBeenCalledTimes(2)
+  })
+
+  it('recarrega sozinha ao voltar para a aba', async () => {
+    render(<PedidosSenha />)
+    await screen.findByTestId('pedido-aberto')
+    fireEvent.focus(window)
+    await waitFor(() => expect(svc.listarPedidosSenha).toHaveBeenCalledTimes(2))
+  })
 })
