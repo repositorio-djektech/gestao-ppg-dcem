@@ -6,7 +6,12 @@ import {
   projetosPesquisaService,
   listarLinhasDosProjetos,
   sincronizarLinhasDoProjeto,
+  listarPesquisadoresDosProjetos,
+  sincronizarPesquisadoresDoProjeto,
+  type VinculoProjetoPesquisador,
 } from '@/services/projetos-pesquisa'
+import { pesquisadoresService } from '@/services/pesquisadores'
+import { formularioDoProjeto } from '@/lib/projetos/formulario'
 import { linhasPesquisaService } from '@/services/linhas-pesquisa'
 import { linhasDoProjeto, nomesDasLinhas, type VinculoProjetoLinha } from '@/lib/projetos/linhas'
 import { projetosVisiveisAoDocente } from '@/lib/projetos/visibilidade'
@@ -20,6 +25,7 @@ import type {
   Discente,
   IniciacaoCientifica,
   LinhaPesquisa,
+  Pesquisador,
 } from '@/types/database'
 import { supabase } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
@@ -230,6 +236,7 @@ const emptyForm = {
   participantes_docentes: [] as ParticipanteDocenteItem[],
   discentes_vinculados: [] as DiscenteProjetoItem[],
   iniciacoes_vinculadas_ids: [] as number[],
+  pesquisadores_vinculados_ids: [] as number[],
 }
 
 export default function ProjetosPesquisa() {
@@ -250,6 +257,17 @@ export default function ProjetosPesquisa() {
   const [todosDiscentesProjetos, setTodosDiscentesProjetos] = useState<
     { projeto_id: number; discente_id: number; papel?: string | null }[]
   >([])
+
+  const [pesquisadoresLista, setPesquisadoresLista] = useState<Pesquisador[]>([])
+  // null = ainda não carregou (ou falhou): a edição não mexe nesses vínculos
+  const [vinculosPesquisadores, setVinculosPesquisadores] = useState<
+    VinculoProjetoPesquisador[] | null
+  >(null)
+  const [carregados, setCarregados] = useState({
+    participantes: false,
+    discentes: false,
+    iniciacoes: false,
+  })
 
   const carregarParticipantes = useCallback(async () => {
     try {
@@ -278,8 +296,18 @@ export default function ProjetosPesquisa() {
         )
       }
       setTodasIniciacoes(icRes || [])
+      setCarregados({
+        participantes: !partsRes.error,
+        discentes: !discPartsRes.error,
+        iniciacoes: true,
+      })
     } catch (err) {
       console.error('Falha ao carregar vínculos de projetos:', err)
+    }
+    try {
+      setVinculosPesquisadores(await listarPesquisadoresDosProjetos())
+    } catch (err) {
+      console.error('Falha ao carregar os pesquisadores dos projetos:', err)
     }
     try {
       setVinculosLinhas(await listarLinhasDosProjetos())
@@ -299,15 +327,17 @@ export default function ProjetosPesquisa() {
       setDocenteMap(m)
     })
     linhasPesquisaService.list().then(setLinhasLista).catch(console.error)
+    pesquisadoresService.list().then(setPesquisadoresLista).catch(console.error)
     carregarParticipantes()
   }, [carregarParticipantes])
 
   const sincronizarTodosVinculosBanco = async (
     projetoId: number,
     participantes: ParticipanteDocenteItem[],
-    discentes: DiscenteProjetoItem[],
-    iniciacoesIds: number[],
+    discentes: DiscenteProjetoItem[] | undefined,
+    iniciacoesIds: number[] | undefined,
     linhasIds?: number[],
+    pesquisadoresIds?: number[],
   ) => {
     // 0. Linhas de pesquisa (H-39). Sem lista no formulário (campo não tocado) = não mexe
     if (linhasIds) {
@@ -316,6 +346,16 @@ export default function ProjetosPesquisa() {
       } catch (err: any) {
         throw new ErroDeValidacao(
           `O projeto foi salvo, mas as linhas de pesquisa não: ${err?.message ?? 'erro desconhecido'}`,
+        )
+      }
+    }
+
+    if (pesquisadoresIds) {
+      try {
+        await sincronizarPesquisadoresDoProjeto(projetoId, pesquisadoresIds)
+      } catch (err: any) {
+        throw new ErroDeValidacao(
+          `O projeto foi salvo, mas os pesquisadores não: ${err?.message ?? 'erro desconhecido'}`,
         )
       }
     }
@@ -332,32 +372,36 @@ export default function ProjetosPesquisa() {
     }
 
     // 2. Discentes participantes (tabela-ponte projetos_discentes)
-    await supabase.from('projetos_discentes').delete().eq('projeto_id', projetoId)
-    if (discentes.length > 0) {
-      const rowsDisc = discentes.map((d) => ({
-        projeto_id: Number(projetoId),
-        discente_id: Number(d.discente_id),
-        papel: d.papel || 'participante',
-      }))
-      await supabase.from('projetos_discentes').insert(rowsDisc)
+    if (discentes) {
+      await supabase.from('projetos_discentes').delete().eq('projeto_id', projetoId)
+      if (discentes.length > 0) {
+        const rowsDisc = discentes.map((d) => ({
+          projeto_id: Number(projetoId),
+          discente_id: Number(d.discente_id),
+          papel: d.papel || 'participante',
+        }))
+        await supabase.from('projetos_discentes').insert(rowsDisc)
+      }
     }
 
     // 4. Iniciações científicas vinculadas (campo iniciacao_cientifica.projeto_id)
-    const icAntigas = todasIniciacoes.filter((ic) => Number(ic.projeto_id) === Number(projetoId))
-    const icParaDesvincular = icAntigas
-      .filter((ic) => !iniciacoesIds.includes(ic.id))
-      .map((ic) => ic.id)
+    if (iniciacoesIds) {
+      const icAntigas = todasIniciacoes.filter((ic) => Number(ic.projeto_id) === Number(projetoId))
+      const icParaDesvincular = icAntigas
+        .filter((ic) => !iniciacoesIds.includes(ic.id))
+        .map((ic) => ic.id)
 
-    if (icParaDesvincular.length > 0) {
-      for (const icId of icParaDesvincular) {
-        await supabase.from('iniciacao_cientifica').update({ projeto_id: null }).eq('id', icId)
+      if (icParaDesvincular.length > 0) {
+        for (const icId of icParaDesvincular) {
+          await supabase.from('iniciacao_cientifica').update({ projeto_id: null }).eq('id', icId)
+        }
       }
-    }
-    for (const icId of iniciacoesIds) {
-      await supabase
-        .from('iniciacao_cientifica')
-        .update({ projeto_id: Number(projetoId) })
-        .eq('id', icId)
+      for (const icId of iniciacoesIds) {
+        await supabase
+          .from('iniciacao_cientifica')
+          .update({ projeto_id: Number(projetoId) })
+          .eq('id', icId)
+      }
     }
 
     await carregarParticipantes()
@@ -385,8 +429,9 @@ export default function ProjetosPesquisa() {
       create: async (item: Partial<ProjetoPesquisa>) => {
         const itemAny = item as any
         const participantes: ParticipanteDocenteItem[] = itemAny.participantes_docentes || []
-        const discentes: DiscenteProjetoItem[] = itemAny.discentes_vinculados || []
-        const iniciacoesIds: number[] = itemAny.iniciacoes_vinculadas_ids || []
+        const discentes: DiscenteProjetoItem[] | undefined = itemAny.discentes_vinculados
+        const iniciacoesIds: number[] | undefined = itemAny.iniciacoes_vinculadas_ids
+        const pesquisadoresIds: number[] | undefined = itemAny.pesquisadores_vinculados_ids
         const linhasIds: number[] | undefined = Array.isArray(itemAny.linhas_pesquisa_ids)
           ? itemAny.linhas_pesquisa_ids.map(Number)
           : undefined
@@ -419,6 +464,7 @@ export default function ProjetosPesquisa() {
         delete payload.participantes_docentes
         delete payload.discentes_vinculados
         delete payload.iniciacoes_vinculadas_ids
+        delete payload.pesquisadores_vinculados_ids
         delete payload.linhas_pesquisa_ids
         // Coluna antiga de uma linha só: legado (H-39), a tela não grava mais nela
         delete payload.linha_pesquisa_id
@@ -431,6 +477,7 @@ export default function ProjetosPesquisa() {
             discentes,
             iniciacoesIds,
             linhasIds,
+            pesquisadoresIds,
           )
         }
         return novo
@@ -438,8 +485,9 @@ export default function ProjetosPesquisa() {
       update: async (id: number | string, item: Partial<ProjetoPesquisa>) => {
         const itemAny = item as any
         const participantes: ParticipanteDocenteItem[] = itemAny.participantes_docentes || []
-        const discentes: DiscenteProjetoItem[] = itemAny.discentes_vinculados || []
-        const iniciacoesIds: number[] = itemAny.iniciacoes_vinculadas_ids || []
+        const discentes: DiscenteProjetoItem[] | undefined = itemAny.discentes_vinculados
+        const iniciacoesIds: number[] | undefined = itemAny.iniciacoes_vinculadas_ids
+        const pesquisadoresIds: number[] | undefined = itemAny.pesquisadores_vinculados_ids
         const linhasIds: number[] | undefined = Array.isArray(itemAny.linhas_pesquisa_ids)
           ? itemAny.linhas_pesquisa_ids.map(Number)
           : undefined
@@ -472,6 +520,7 @@ export default function ProjetosPesquisa() {
         delete payload.participantes_docentes
         delete payload.discentes_vinculados
         delete payload.iniciacoes_vinculadas_ids
+        delete payload.pesquisadores_vinculados_ids
         delete payload.linhas_pesquisa_ids
         // Coluna antiga de uma linha só: legado (H-39), a tela não grava mais nela
         delete payload.linha_pesquisa_id
@@ -486,6 +535,7 @@ export default function ProjetosPesquisa() {
           discentes,
           iniciacoesIds,
           linhasIds,
+          pesquisadoresIds,
         )
         return atualizado
       },
@@ -703,25 +753,7 @@ export default function ProjetosPesquisa() {
       type: 'text',
       required: true,
       customRender: ({ formData, setFormData }) => {
-        let participantes: ParticipanteDocenteItem[] = formData.participantes_docentes || []
-
-        // Inicializar com coordenador_id existente caso esteja editando e participantes_docentes ainda não preenchido
-        if (participantes.length === 0 && formData.coordenador_id) {
-          const coordId = Number(formData.coordenador_id)
-          const partsDoProjeto = todosParticipantes.filter(
-            (p) => p.projeto_id === Number(formData.id),
-          )
-          if (partsDoProjeto.length > 0) {
-            participantes = partsDoProjeto.map((p) => ({
-              docente_id: p.docente_id,
-              papel: (p.papel?.toLowerCase() === 'coordenador' || p.docente_id === coordId
-                ? 'coordenador'
-                : 'participante') as PapelDocenteProjeto,
-            }))
-          } else {
-            participantes = [{ docente_id: coordId, papel: 'coordenador' }]
-          }
-        }
+        const participantes: ParticipanteDocenteItem[] = formData.participantes_docentes || []
 
         const totalCoords = participantes.filter((p) => p.papel === 'coordenador').length
 
@@ -888,6 +920,77 @@ export default function ProjetosPesquisa() {
                   </SelectContent>
                 </Select>
               </div>
+            )}
+          </div>
+        )
+      },
+    },
+    {
+      key: 'pesquisadores_vinculados_ids',
+      label: 'Pesquisadores Vinculados ao Projeto',
+      type: 'text',
+      customRender: ({ formData, setFormData }) => {
+        const vinculados: number[] = formData.pesquisadores_vinculados_ids || []
+        const disponiveis = pesquisadoresLista.filter((p) => !vinculados.includes(Number(p.id)))
+        const gravar = (ids: number[]) =>
+          setFormData({ ...formData, pesquisadores_vinculados_ids: ids })
+
+        return (
+          <div className="space-y-3 p-3 bg-slate-50/80 rounded-lg border border-slate-200">
+            <div>
+              <Label className="text-xs font-semibold text-slate-800">
+                Pesquisadores Vinculados
+              </Label>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Opcional: pós-doutorandos que atuam neste projeto.
+              </p>
+            </div>
+
+            {vinculados.length > 0 ? (
+              <div className="space-y-1.5">
+                {vinculados.map((id) => {
+                  const nome =
+                    pesquisadoresLista.find((p) => Number(p.id) === id)?.nome ??
+                    `Pesquisador #${id}`
+                  return (
+                    <div
+                      key={id}
+                      className="flex items-center justify-between p-2 rounded bg-white border border-slate-200 text-xs"
+                    >
+                      <span className="font-medium text-slate-800 truncate">{nome}</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => gravar(vinculados.filter((v) => v !== id))}
+                        className="h-6 w-6 p-0 text-slate-400 hover:text-destructive hover:bg-destructive/10"
+                        title="Remover pesquisador do projeto"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="text-center py-2.5 border border-dashed border-slate-300 rounded text-xs text-slate-500 bg-white">
+                Nenhum pesquisador vinculado ainda.
+              </div>
+            )}
+
+            {disponiveis.length > 0 && (
+              <Select onValueChange={(val) => gravar([...vinculados, Number(val)])} value="">
+                <SelectTrigger className="h-8 text-xs bg-white">
+                  <SelectValue placeholder="+ Vincular pesquisador ao projeto..." />
+                </SelectTrigger>
+                <SelectContent className="max-h-56">
+                  {disponiveis.map((p) => (
+                    <SelectItem key={p.id} value={String(p.id)} className="text-xs">
+                      {p.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
           </div>
         )
@@ -1065,20 +1168,7 @@ export default function ProjetosPesquisa() {
       label: 'Discentes Vinculados ao Projeto',
       type: 'text',
       customRender: ({ formData, setFormData }) => {
-        let vinculados: DiscenteProjetoItem[] = formData.discentes_vinculados || []
-
-        // Inicializa ao abrir modo edição se ainda não carregado
-        if (vinculados.length === 0 && formData.id) {
-          const discDoProjeto = todosDiscentesProjetos.filter(
-            (dp) => dp.projeto_id === Number(formData.id),
-          )
-          if (discDoProjeto.length > 0) {
-            vinculados = discDoProjeto.map((dp) => ({
-              discente_id: dp.discente_id,
-              papel: dp.papel || 'participante',
-            }))
-          }
-        }
+        const vinculados: DiscenteProjetoItem[] = formData.discentes_vinculados || []
 
         const adicionarDiscente = (discenteIdStr: string) => {
           const dId = Number(discenteIdStr)
@@ -1184,15 +1274,7 @@ export default function ProjetosPesquisa() {
       label: 'Iniciações Científicas e Tecnológicas Vinculadas',
       type: 'text',
       customRender: ({ formData, setFormData }) => {
-        let iniciacoesIds: number[] = formData.iniciacoes_vinculadas_ids || []
-
-        // Inicializa no modo editar
-        if (iniciacoesIds.length === 0 && formData.id) {
-          const icDoProjeto = todasIniciacoes
-            .filter((ic) => Number(ic.projeto_id) === Number(formData.id))
-            .map((ic) => ic.id)
-          iniciacoesIds = icDoProjeto
-        }
+        const iniciacoesIds: number[] = formData.iniciacoes_vinculadas_ids || []
 
         const adicionarIniciacao = (idStr: string) => {
           const icId = Number(idStr)
@@ -1314,6 +1396,14 @@ export default function ProjetosPesquisa() {
       columns={columns}
       fields={fields}
       emptyForm={emptyForm}
+      prepararFormularioEdicao={(projeto) =>
+        formularioDoProjeto(projeto, {
+          participantes: carregados.participantes ? todosParticipantes : null,
+          discentes: carregados.discentes ? todosDiscentesProjetos : null,
+          iniciacoes: carregados.iniciacoes ? todasIniciacoes : null,
+          pesquisadores: vinculosPesquisadores,
+        })
+      }
       searchKey="titulo"
       customFilterItem={(p, termo, normalizar) => {
         const coordNome = p.coordenador_id ? docenteMap[String(p.coordenador_id)] : ''

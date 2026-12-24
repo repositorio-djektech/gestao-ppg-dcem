@@ -254,6 +254,24 @@ export type Database = {
           },
         ]
       }
+      projetos_pesquisadores: {
+        Row: {
+          created_at: string
+          pesquisador_id: number
+          projeto_id: number
+        }
+        Insert: {
+          created_at?: string
+          pesquisador_id: number
+          projeto_id: number
+        }
+        Update: {
+          created_at?: string
+          pesquisador_id?: number
+          projeto_id?: number
+        }
+        Relationships: []
+      }
       projetos_linhas: {
         Row: {
           created_at: string

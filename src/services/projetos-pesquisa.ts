@@ -67,3 +67,48 @@ export async function sincronizarLinhasDoProjeto(
     if (insError) throw insError
   }
 }
+
+export interface VinculoProjetoPesquisador {
+  projeto_id: number
+  pesquisador_id: number
+}
+
+/** Todos os vínculos projeto–pesquisador (H-44, D-57). Leitura aberta a quem está logado. */
+export async function listarPesquisadoresDosProjetos(): Promise<VinculoProjetoPesquisador[]> {
+  const { data, error } = await supabase
+    .from('projetos_pesquisadores')
+    .select('projeto_id, pesquisador_id')
+  if (error) throw error
+  return (data ?? []) as VinculoProjetoPesquisador[]
+}
+
+/** Deixa o projeto com exatamente os pesquisadores informados: insere e remove só a diferença. */
+export async function sincronizarPesquisadoresDoProjeto(
+  projetoId: number | string,
+  pesquisadoresIds: Array<number | string>,
+): Promise<void> {
+  const pid = Number(projetoId)
+  const { data, error } = await supabase
+    .from('projetos_pesquisadores')
+    .select('pesquisador_id')
+    .eq('projeto_id', pid)
+  if (error) throw error
+  const { inserir, remover } = diferencaDeLinhas(
+    (data ?? []).map((r: { pesquisador_id: number }) => r.pesquisador_id),
+    pesquisadoresIds,
+  )
+  if (remover.length > 0) {
+    const { error: delError } = await supabase
+      .from('projetos_pesquisadores')
+      .delete()
+      .eq('projeto_id', pid)
+      .in('pesquisador_id', remover)
+    if (delError) throw delError
+  }
+  if (inserir.length > 0) {
+    const { error: insError } = await supabase
+      .from('projetos_pesquisadores')
+      .insert(inserir.map((pesquisador_id) => ({ projeto_id: pid, pesquisador_id })))
+    if (insError) throw insError
+  }
+}
