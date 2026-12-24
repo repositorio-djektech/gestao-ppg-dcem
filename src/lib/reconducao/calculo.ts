@@ -25,6 +25,8 @@ import {
   dadosDesempate,
   decidirVeredito,
   janelaAvaliacaoDocente,
+  janelaPdq,
+  type PeriodoPdqCadastrado,
   montarOrientadores,
   NOTA_CORTE_PADRAO,
   NOTA_METODOLOGICA_PDQ,
@@ -32,7 +34,7 @@ import {
   resumirAvaliacoes,
 } from '../../../supabase/functions/avaliacao-reconducao/pdq'
 
-export { janelaAvaliacaoDocente, NOTA_CORTE_PADRAO }
+export { janelaAvaliacaoDocente, janelaPdq, NOTA_CORTE_PADRAO }
 
 /** Nota metodológica do critério IV (PDQ da IN 02/2026, D-36). */
 export const NOTA_SIMPLIFICACAO_NP = NOTA_METODOLOGICA_PDQ
@@ -287,6 +289,9 @@ export interface DadosParaAvaliacao {
   notaCorte?: number
   anoInicio?: number
   anoFim?: number
+  /** Período do PDQ (D-58); sem ele, vale anoInicio–anoFim. */
+  pdqAnoInicio?: number
+  pdqAnoFim?: number
 }
 
 /**
@@ -304,6 +309,9 @@ export function avaliarDocente(params: DadosParaAvaliacao): AvaliacaoDocenteReco
     anoFim = ANO_FIM,
   } = params
 
+  // D-58: só o PDQ usa o período próprio; sem ele, vale a janela dos demais critérios
+  const pdqInicio = params.pdqAnoInicio ?? anoInicio
+  const pdqFim = params.pdqAnoFim ?? anoFim
   const termosNome = extrairTermosDocente(docente.nome)
   const categoria: CategoriaDocente = docente.categoria || null
 
@@ -407,10 +415,10 @@ export function avaliarDocente(params: DadosParaAvaliacao): AvaliacaoDocenteReco
     (ori) => ori.flag_orientador_principal === true,
   )
   const mestradosConcluidos = principaisDoDocente.filter(
-    (ori) => isMestradoConcluido(ori) && orientacaoNoPeriodo(ori, anoInicio, anoFim),
+    (ori) => isMestradoConcluido(ori) && orientacaoNoPeriodo(ori, pdqInicio, pdqFim),
   )
   const doutoradosConcluidos = principaisDoDocente.filter(
-    (ori) => isDoutoradoConcluido(ori) && orientacaoNoPeriodo(ori, anoInicio, anoFim),
+    (ori) => isDoutoradoConcluido(ori) && orientacaoNoPeriodo(ori, pdqInicio, pdqFim),
   )
   const msc = mestradosConcluidos.length
   const dsc = doutoradosConcluidos.length
@@ -427,7 +435,7 @@ export function avaliarDocente(params: DadosParaAvaliacao): AvaliacaoDocenteReco
 
   // Publicações do docente na janela da avaliação (sem corte por JCR: a IN usa o Qualis)
   const publicacoesDocenteNoPeriodo = publicacoes.filter((pub) => {
-    if (!anoNoPeriodo(pub.ano, anoInicio, anoFim)) return false
+    if (!anoNoPeriodo(pub.ano, pdqInicio, pdqFim)) return false
     return temVinculosEstruturadosDocente
       ? idsPubsEstruturadas.has(pub.id)
       : textoContemDocente(pub.autores, termosNome)
@@ -463,7 +471,7 @@ export function avaliarDocente(params: DadosParaAvaliacao): AvaliacaoDocenteReco
   const criterio_iv = {
     atendido: critIV_atendido,
     quantidade: np,
-    detalhe: critIV.detalhe,
+    detalhe: `${critIV.detalhe} Período do PDQ: ${pdqInicio}–${pdqFim}.`,
     itens: confirmadasList,
   }
 
@@ -570,6 +578,8 @@ export function consolidarAvaliacaoReconducao(params: {
   anoAvaliacao?: number
   anoInicio?: number
   anoFim?: number
+  /** Período do PDQ cadastrado por ano de avaliação (D-58). */
+  periodosPdqPorAno?: Record<number, PeriodoPdqCadastrado>
 }): RelatorioReconducaoResposta {
   const {
     docentes,
@@ -583,6 +593,7 @@ export function consolidarAvaliacaoReconducao(params: {
     egressos = [],
     discentes = [],
     notasCortePorAno = {},
+    periodosPdqPorAno = {},
     notaCorte = NOTA_CORTE_PADRAO,
     anoInicio = ANO_INICIO,
     anoFim = ANO_FIM,
@@ -600,8 +611,17 @@ export function consolidarAvaliacaoReconducao(params: {
     egressos,
     discentes,
   }
+  const pdqJanela = janelaPdq(anoAvaliacao, periodosPdqPorAno[anoAvaliacao])
   const avaliacoes: AvaliacaoDocenteReconducao[] = docentes.map((docente) =>
-    avaliarDocente({ docente, ...base, notaCorte, anoInicio, anoFim }),
+    avaliarDocente({
+      docente,
+      ...base,
+      notaCorte,
+      anoInicio,
+      anoFim,
+      pdqAnoInicio: pdqJanela.anoInicio,
+      pdqAnoFim: pdqJanela.anoFim,
+    }),
   )
 
   // Art. 11, §4º: colaborador ou visitante que não atende aos critérios em 3 avaliações de um ciclo
@@ -617,6 +637,8 @@ export function consolidarAvaliacaoReconducao(params: {
       notaCorte: notasCortePorAno[ano] ?? notaCorte,
       anoInicio: j.anoInicio,
       anoFim: j.anoFim,
+      pdqAnoInicio: janelaPdq(ano, periodosPdqPorAno[ano]).anoInicio,
+      pdqAnoFim: janelaPdq(ano, periodosPdqPorAno[ano]).anoFim,
     })
     return (
       r.criterio_i.atendido &&
@@ -646,6 +668,8 @@ export function consolidarAvaliacaoReconducao(params: {
       ano_inicio: anoInicio,
       ano_fim: anoFim,
       nota_corte: notaCorte,
+      pdq_ano_inicio: pdqJanela.anoInicio,
+      pdq_ano_fim: pdqJanela.anoFim,
     },
     limite_colaboradores: limite,
     nota_metodologica: {

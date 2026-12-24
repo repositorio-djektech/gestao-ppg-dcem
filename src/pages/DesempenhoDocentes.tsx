@@ -22,7 +22,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { obterAvaliacaoReconducao } from '@/services/reconducao'
-import { janelaAvaliacaoDocente } from '@/lib/reconducao/calculo'
+import { janelaPdq } from '@/lib/reconducao/calculo'
 import { restringirRelatorioReconducaoAoDocente } from '@/lib/reconducao/escopo-docente'
 import {
   gerarCsvDesempenhoDocentes,
@@ -43,7 +43,14 @@ export default function DesempenhoDocentes() {
   const [relatorio, setRelatorio] = useState<RelatorioReconducaoResposta | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
-  const janela = janelaAvaliacaoDocente(anoAvaliacao)
+  // Período do PDQ: o que o cálculo usou; enquanto carrega, o padrão
+  const janela =
+    relatorio?.avaliacao?.ano_avaliacao === anoAvaliacao && relatorio.avaliacao.pdq_ano_inicio
+      ? {
+          anoInicio: relatorio.avaliacao.pdq_ano_inicio,
+          anoFim: relatorio.avaliacao.pdq_ano_fim as number,
+        }
+      : janelaPdq(anoAvaliacao)
   const anos = useMemo(() => {
     const lista: number[] = []
     for (let a = anoCorrente + 1; a >= anoCorrente - 6; a--) lista.push(a)
@@ -121,6 +128,9 @@ export default function DesempenhoDocentes() {
             </Link>
             .
           </p>
+          <p className="text-xs text-slate-600" data-testid="periodo-pdq">
+            Produção do PDQ: {janela.anoInicio}–{janela.anoFim}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <span className="text-xs font-medium text-slate-600 shrink-0">Ano da avaliação:</span>
@@ -132,14 +142,11 @@ export default function DesempenhoDocentes() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {anos.map((a) => {
-                const j = janelaAvaliacaoDocente(a)
-                return (
-                  <SelectItem key={a} value={String(a)}>
-                    {a} (produção {j.anoInicio}–{j.anoFim})
-                  </SelectItem>
-                )
-              })}
+              {anos.map((a) => (
+                <SelectItem key={a} value={String(a)}>
+                  {a}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Button

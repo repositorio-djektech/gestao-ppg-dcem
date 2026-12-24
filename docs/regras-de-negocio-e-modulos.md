@@ -68,7 +68,7 @@ Implementadas em `src/lib/lacunas/regras.ts` (16 críticas e 18 de atenção; o 
 
 O painel de **Recondução** (rotulado "Credenciamento" na tela) implementa a **Avaliação Continuada de Desempenho Docente** da **Instrução Normativa 02/2026/P²CEM** (29/10/2026, art. 8º, §5º), que substitui a Norma anterior (§ 4º) (D-36).
 
-- **Avaliação anual, por ano da avaliação.** A produção considerada é a dos **4 anos civis anteriores ao ano da avaliação** (avaliação em 2026 usa 2022 a 2025). É independente do período de avaliação do programa (D-32). Na tela, o seletor "Ano da avaliação" escolhe o ano (padrão: o corrente).
+- **Avaliação anual, por ano da avaliação.** Os critérios I a III usam os **4 anos civis anteriores ao ano da avaliação** (avaliação em 2026 usa 2022 a 2025). O **PDQ** usa o período próprio, editável por ano nas Configurações; por padrão, a partir de 2026, os 3 anos anteriores e o ano da avaliação (2026 usa 2023 a 2026), D-58. É independente do período de avaliação do programa (D-32). Na tela, o seletor "Ano da avaliação" escolhe o ano (padrão: o corrente).
 - **Nota de corte do PDQ por ano:** definida todo ano pelo Colegiado (art. 8º, §6º), cadastrada em **Configurações** (tabela `avaliacao_notas_corte`). Ano sem nota usa **1,0**. Mudar a nota de um ano não altera os outros.
 
 ### 2.2 Os 4 Critérios Avaliados

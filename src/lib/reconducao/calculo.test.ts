@@ -1075,6 +1075,8 @@ describe('Cálculo de Recondução Docente (Etapa C)', () => {
         ano_inicio: 2025,
         ano_fim: 2028,
         nota_corte: 1,
+        pdq_ano_inicio: 2026,
+        pdq_ano_fim: 2029,
       })
     })
   })

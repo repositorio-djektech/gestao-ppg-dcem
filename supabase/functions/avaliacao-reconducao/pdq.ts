@@ -3,8 +3,9 @@
 // Módulo PURO e sem imports: é usado pela Edge Function (`logica.ts`) e pelo front
 // (`src/lib/reconducao/calculo.ts`), para a regra existir num lugar só.
 //
-//   PDQ = (2 × ATD) + DPIDE1 + DPTDE1, tudo do docente avaliado, na janela da avaliação
-//   (os 4 anos civis anteriores ao ano da avaliação: avaliação em 2026 usa 2022 a 2025).
+//   PDQ = (2 × ATD) + DPIDE1 + DPTDE1, tudo do docente avaliado, no período do PDQ (D-58):
+//   editável por ano de avaliação; por padrão, a partir de 2026, os 3 anos anteriores e o ano da
+//   avaliação (2026 usa 2023 a 2026). Os critérios I a III seguem os 4 anos anteriores (D-36).
 //
 //   ATD    = artigos A1–A4 com coautoria de discente e/ou egresso (até 5 anos) / (M + 2D)
 //   DPIDE1 = A1 + 0,875·A2 + 0,75·A3 + 0,675·A4 + 0,5·min(B1, 1)    (B1 = "A5" da IN, satura em 1)
@@ -20,7 +21,7 @@ export const JANELA_EGRESSO_ANOS = 5
 export const TETO_DPTDE1 = 4
 
 export const NOTA_METODOLOGICA_PDQ =
-  'PDQ = (2 × ATD) + DPIDE1 + DPTDE1 (IN 02/2026, art. 8º, §5º, IV), calculado só com a produção e as orientações do docente nos 4 anos civis anteriores ao ano da avaliação. Conta a publicação com coautoria confirmada de discente ou de egresso titulado há até 5 anos. Sem titulações no período (M + 2D = 0) o ATD não é calculável e entra como 0. O critério IV é atendido quando o PDQ alcança a nota de corte definida pelo Colegiado para o ano da avaliação.'
+  'PDQ = (2 × ATD) + DPIDE1 + DPTDE1 (IN 02/2026, art. 8º, §5º, IV), calculado só com a produção e as orientações do docente no período do PDQ definido para o ano da avaliação (por padrão, a partir de 2026, os 3 anos anteriores e o ano da avaliação). Conta a publicação com coautoria confirmada de discente ou de egresso titulado há até 5 anos. Sem titulações no período (M + 2D = 0) o ATD não é calculável e entra como 0. O critério IV é atendido quando o PDQ alcança a nota de corte definida pelo Colegiado para o ano da avaliação.'
 
 export interface JanelaAvaliacao {
   anoAvaliacao: number
@@ -31,6 +32,26 @@ export interface JanelaAvaliacao {
 /** Janela da avaliação do docente: os 4 anos civis anteriores ao ano da avaliação. */
 export function janelaAvaliacaoDocente(anoAvaliacao: number): JanelaAvaliacao {
   return { anoAvaliacao, anoInicio: anoAvaliacao - 4, anoFim: anoAvaliacao - 1 }
+}
+
+/** A partir deste ano de avaliação o PDQ inclui o próprio ano (D-58). */
+export const PRIMEIRO_ANO_PDQ_COM_ANO_CORRENTE = 2026
+
+export interface PeriodoPdqCadastrado {
+  pdq_ano_inicio?: number | null
+  pdq_ano_fim?: number | null
+}
+
+/** Período do PDQ: o cadastrado para o ano da avaliação; sem cadastro, o padrão. */
+export function janelaPdq(
+  anoAvaliacao: number,
+  cadastrado?: PeriodoPdqCadastrado | null,
+): JanelaAvaliacao {
+  const inicio = Number(cadastrado?.pdq_ano_inicio)
+  const fim = Number(cadastrado?.pdq_ano_fim)
+  if (inicio > 0 && fim >= inicio) return { anoAvaliacao, anoInicio: inicio, anoFim: fim }
+  if (anoAvaliacao < PRIMEIRO_ANO_PDQ_COM_ANO_CORRENTE) return janelaAvaliacaoDocente(anoAvaliacao)
+  return { anoAvaliacao, anoInicio: anoAvaliacao - 3, anoFim: anoAvaliacao }
 }
 
 function norm(v: unknown): string {

@@ -1,7 +1,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
-import { aplicarCiclo, resumirAvaliacoes, janelaAvaliacaoDocente } from './pdq.ts'
+import { aplicarCiclo, resumirAvaliacoes, janelaAvaliacaoDocente, janelaPdq } from './pdq.ts'
 import {
   autenticarChamador,
   loginDocentesFechado,
@@ -155,7 +155,9 @@ Deno.serve(async (req: Request) => {
       supabase.from('disciplinas_docentes').select('disciplina_id, docente_id'),
       supabase.from('egressos').select('id, ano_titulacao, docente_orientador_id'),
       supabase.from('discentes').select('id, docente_orientador_id'),
-      supabase.from('avaliacao_notas_corte').select('ano_avaliacao, nota_corte'),
+      supabase
+        .from('avaliacao_notas_corte')
+        .select('ano_avaliacao, nota_corte, pdq_ano_inicio, pdq_ano_fim'),
     ])
 
     const erros = [
@@ -208,6 +210,13 @@ Deno.serve(async (req: Request) => {
       const v = Number(n.nota_corte)
       if (Number.isFinite(v)) notasCortePorAno[Number(n.ano_avaliacao)] = v
     }
+    // D-58: período do PDQ cadastrado para o ano; sem cadastro, o padrão
+    const periodoPdqDoAno = (ano: number) =>
+      janelaPdq(
+        ano,
+        (notasRes.data || []).find((n: any) => Number(n.ano_avaliacao) === ano),
+      )
+    const pdqJanela = periodoPdqDoAno(anoAvaliacao)
 
     const base = {
       orientacoes,
@@ -227,6 +236,8 @@ Deno.serve(async (req: Request) => {
         notaCorte,
         anoInicio: ANO_INICIO,
         anoFim: ANO_FIM,
+        pdqAnoInicio: pdqJanela.anoInicio,
+        pdqAnoFim: pdqJanela.anoFim,
       }),
     )
 
@@ -241,6 +252,8 @@ Deno.serve(async (req: Request) => {
         notaCorte: notasCortePorAno[ano] ?? notaCorte,
         anoInicio: j.anoInicio,
         anoFim: j.anoFim,
+        pdqAnoInicio: periodoPdqDoAno(ano).anoInicio,
+        pdqAnoFim: periodoPdqDoAno(ano).anoFim,
       })
       return (
         r.criterio_i.atendido &&
@@ -264,6 +277,8 @@ Deno.serve(async (req: Request) => {
         ano_inicio: ANO_INICIO,
         ano_fim: ANO_FIM,
         nota_corte: notaCorte,
+        pdq_ano_inicio: pdqJanela.anoInicio,
+        pdq_ano_fim: pdqJanela.anoFim,
       },
       nota_metodologica: {
         criterio_iv_np_coautoria: NOTA_SIMPLIFICACAO_NP,

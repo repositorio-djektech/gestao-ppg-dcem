@@ -953,7 +953,7 @@ export function gerarHtmlRelatorioReconducao(
           Relatório de Avaliação de Recondução de Docentes — PPG-DCEM
         </h1>
         <p class="print-header-sub">
-          Avaliação continuada de desempenho docente (IN 02/2026) — avaliação de ${relatorio.avaliacao?.ano_avaliacao ?? relatorio.quadrienio.ano_fim + 1}, produção ${relatorio.quadrienio.ano_inicio}–${relatorio.quadrienio.ano_fim}, nota de corte do PDQ ${relatorio.avaliacao?.nota_corte ?? 1}
+          Avaliação continuada de desempenho docente (IN 02/2026) — avaliação de ${relatorio.avaliacao?.ano_avaliacao ?? relatorio.quadrienio.ano_fim + 1}, critérios I a III de ${relatorio.quadrienio.ano_inicio}–${relatorio.quadrienio.ano_fim}, produção do PDQ ${relatorio.avaliacao?.pdq_ano_inicio ?? relatorio.quadrienio.ano_inicio}–${relatorio.avaliacao?.pdq_ano_fim ?? relatorio.quadrienio.ano_fim}, nota de corte do PDQ ${relatorio.avaliacao?.nota_corte ?? 1}
         </p>
       </div>
       <div class="print-header-meta">

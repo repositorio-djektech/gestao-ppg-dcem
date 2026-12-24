@@ -165,7 +165,7 @@ export default function Docentes() {
   const canDeleteGlobal = !isCapes && (role === 'suporte' || role === 'coordenador')
   const PER_PAGE = 20
 
-  // PDQ da avaliação do ano (IN 02/2026, D-36): janela dos 4 anos anteriores e nota de corte do ano.
+  // PDQ da avaliação do ano (IN 02/2026, D-36): período do PDQ (D-58) e nota de corte do ano.
   // O docente só vê o próprio (mesma regra da tela de Recondução, D-25). Melhor esforço.
   const [pdqPorDocente, setPdqPorDocente] = useState<Map<number, AvaliacaoDocenteReconducao>>(
     new Map(),
@@ -191,8 +191,8 @@ export default function Docentes() {
         if (rel.avaliacao) {
           setInfoAvaliacao({
             ano: rel.avaliacao.ano_avaliacao,
-            inicio: rel.avaliacao.ano_inicio,
-            fim: rel.avaliacao.ano_fim,
+            inicio: rel.avaliacao.pdq_ano_inicio ?? rel.avaliacao.ano_inicio,
+            fim: rel.avaliacao.pdq_ano_fim ?? rel.avaliacao.ano_fim,
             corte: rel.avaliacao.nota_corte,
           })
         }

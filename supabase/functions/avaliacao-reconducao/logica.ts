@@ -304,6 +304,8 @@ export function avaliarDocenteLogica(params: {
   notaCorte?: number
   anoInicio?: number
   anoFim?: number
+  pdqAnoInicio?: number
+  pdqAnoFim?: number
 }) {
   const {
     docente,
@@ -321,6 +323,9 @@ export function avaliarDocenteLogica(params: {
     anoFim = ANO_FIM,
   } = params
 
+  // D-58: só o PDQ usa o período próprio; sem ele, vale a janela dos demais critérios
+  const pdqInicio = params.pdqAnoInicio ?? anoInicio
+  const pdqFim = params.pdqAnoFim ?? anoFim
   const termosNome = extrairTermosDocente(docente.nome)
   const categoria = docente.categoria || null
 
@@ -404,7 +409,7 @@ export function avaliarDocenteLogica(params: {
         ori.flag_orientador_principal === true &&
         orientacaoConcluida(ori) &&
         tipo.includes(nivel) &&
-        anoNoPeriodo(obterAnoOrientacaoDefesa(ori), anoInicio, anoFim)
+        anoNoPeriodo(obterAnoOrientacaoDefesa(ori), pdqInicio, pdqFim)
       )
     })
   const mestradosConcluidos = tituladasNoPeriodo('mestrado')
@@ -423,7 +428,7 @@ export function avaliarDocenteLogica(params: {
 
   // Publicações do docente na janela da avaliação (sem corte por JCR: a IN usa o Qualis)
   const publicacoesDocenteNoPeriodo = publicacoes.filter((pub) => {
-    if (!anoNoPeriodo(pub.ano, anoInicio, anoFim)) return false
+    if (!anoNoPeriodo(pub.ano, pdqInicio, pdqFim)) return false
     return temVinculosEstruturadosDocente
       ? idsPubsEstruturadas.has(pub.id)
       : textoContemDocente(pub.autores, termosNome)
@@ -459,7 +464,7 @@ export function avaliarDocenteLogica(params: {
   const criterio_iv = {
     atendido: critIV_atendido,
     quantidade: np,
-    detalhe: critIV.detalhe,
+    detalhe: `${critIV.detalhe} Período do PDQ: ${pdqInicio}–${pdqFim}.`,
     itens: confirmadasList,
   }
 

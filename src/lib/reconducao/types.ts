@@ -120,12 +120,14 @@ export interface RelatorioReconducaoResposta {
     ano_inicio: number
     ano_fim: number
   }
-  /** Avaliação do docente (D-36): ano, janela dos 4 anos anteriores e nota de corte usada. */
+  /** Avaliação do docente (D-36): ano, janela dos critérios I a III, nota de corte e período do PDQ (D-58). */
   avaliacao?: {
     ano_avaliacao: number
     ano_inicio: number
     ano_fim: number
     nota_corte: number
+    pdq_ano_inicio?: number
+    pdq_ano_fim?: number
   }
   /** Art. 11: colaboradores até 20% dos permanentes. */
   limite_colaboradores?: {

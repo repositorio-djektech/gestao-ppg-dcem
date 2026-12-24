@@ -119,15 +119,15 @@ describe('Configurações', () => {
     expect(screen.getByText(/apenas leitura/i)).toBeTruthy()
   })
 
-  it('lista a nota de corte do ano com a produção considerada (2026 → 2022–2025)', async () => {
+  it('lista a nota de corte do ano com a produção considerada (2026 → 2023–2026)', async () => {
     render(<Configuracoes />)
-    expect(await screen.findByText('2022–2025')).toBeTruthy()
+    expect(await screen.findByText('2023–2026')).toBeTruthy()
     expect(screen.getByText('Valor inicial')).toBeTruthy()
   })
 
   it('nova nota de corte sugere o ano seguinte e salva a nota digitada', async () => {
     render(<Configuracoes />)
-    await screen.findByText('2022–2025')
+    await screen.findByText('2023–2026')
     fireEvent.click(screen.getByRole('button', { name: /nova nota de corte/i }))
     expect((screen.getByLabelText(/ano da avaliação/i) as HTMLInputElement).value).toBe('2027')
     fireEvent.change(screen.getByLabelText(/^nota de corte$/i), { target: { value: '1.5' } })
@@ -136,13 +136,31 @@ describe('Configurações', () => {
     expect(salvarNotaCorte.mock.calls[0][0].nota).toMatchObject({
       anoAvaliacao: 2027,
       notaCorte: 1.5,
+      // período em branco = padrão (grava vazio)
+      pdqAnoInicio: null,
+      pdqAnoFim: null,
+    })
+  })
+
+  it('editar o período do PDQ grava os anos digitados (D-58)', async () => {
+    render(<Configuracoes />)
+    await screen.findByText('2023–2026')
+    fireEvent.click(screen.getByRole('button', { name: /editar a nota de corte de 2026/i }))
+    fireEvent.change(screen.getByLabelText(/produção do pdq de/i), { target: { value: '2022' } })
+    fireEvent.change(screen.getByLabelText(/^até$/i), { target: { value: '2025' } })
+    fireEvent.click(screen.getByRole('button', { name: /salvar nota de corte/i }))
+    await waitFor(() => expect(salvarNotaCorte).toHaveBeenCalled())
+    expect(salvarNotaCorte.mock.calls[0][0].nota).toMatchObject({
+      anoAvaliacao: 2026,
+      pdqAnoInicio: 2022,
+      pdqAnoFim: 2025,
     })
   })
 
   it('perfil sem permissão não vê os botões da nota de corte', async () => {
     papel = 'docente'
     render(<Configuracoes />)
-    await screen.findByText('2022–2025')
+    await screen.findByText('2023–2026')
     expect(screen.queryByRole('button', { name: /nova nota de corte/i })).toBeNull()
   })
 })

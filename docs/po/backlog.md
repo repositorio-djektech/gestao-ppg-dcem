@@ -67,6 +67,7 @@ Fluxos de aceite (D-08):
 | H-42 | Como coordenador, quero marcar docentes como avaliadores, para que vejam, só para leitura, os dados de todos os docentes durante o processo de avaliação. | E-06 | — | 1 | **Em validação** (código, testes e migração/Edge Functions em produção em 23/12; falta a coordenação marcar os avaliadores e testar em uso real) |
 | H-43 | Como coordenador, quero uma página "Pesquisadores" para os pós-doutorandos, com Supervisor no lugar de Orientador e o papel Supervisor em Orientações, para que eles deixem de contar como discentes.                                                                           | E-06  | —     | 1          | **Em validação** (D-55; migração e script aplicados em 23/12/2026)                                                                                                                                                                                                                  |
 | H-44 | Como coordenador, quero vincular pesquisadores (pós-doutorado) a um projeto de pesquisa, para registrar quem atua nele. | E-01 | — | 1 | **Em validação** (D-57; migração aplicada em 24/12) |
+| H-45 | Como coordenador, quero editar o período de produção do PDQ de cada ano de avaliação, para calcular o PDQ com a produção definida pelo programa. | E-06 | — | 1 | **Em validação** (D-58) |
 
 ## Critérios de aceite das histórias de prioridade 1
 
@@ -159,6 +160,8 @@ Fluxos de aceite (D-08):
 **Impressão.** `/imprimir/<módulo>` aplica a mesma visão restrita (discentes, orientações, projetos, publicações, patentes, produção técnica). Testes: `impressao/escopo-docente.test.ts`, `pages/PrintViewDocente.test.tsx`.
 
 **H-44 — Pesquisador no projeto (D-57).** *Critério de aceite:* (1) vincular dois pesquisadores, salvar e reabrir mostra os dois; (2) remover um remove só ele; (3) editar outro campo e salvar mantém docentes, discentes, iniciações e pesquisadores já vinculados. Testes: `lib/projetos/formulario.test.ts`.
+
+**H-45 — Período do PDQ (D-58).** *Critério de aceite:* (1) 2026 sem edição mostra 2023–2026; (2) editar o período muda o PDQ de Recondução, Desempenho e Docentes; (3) critérios I a III não mudam com a edição; (4) só suporte e coordenador editam. Testes: `lib/reconducao/periodo-pdq.test.ts`.
 
 **H-39 — Projeto em várias linhas (D-50).** Tabela `projetos_linhas` (N:N, chave única, `ON DELETE CASCADE`); RLS: leitura aberta, escrita da gestão e do docente que coordena o projeto. A migração copia o `linha_pesquisa_id` de cada projeto para a tabela nova e **não apaga nem altera** a coluna antiga. Formulário de Projetos com caixas de seleção (uma ou mais linhas, ou nenhuma); lista com a coluna Linhas de Pesquisa; busca por nome da linha. Se a gravação das linhas falhar, a tela avisa que o projeto foi salvo mas as linhas não. *Critério de aceite:* (1) marcar duas linhas num projeto e reabrir mostra as duas; (2) desmarcar uma remove só ela; (3) projeto antigo com uma linha aparece já com essa linha marcada; (4) docente coordenador grava as linhas do próprio projeto e não as de outro; participante não grava; (5) apagar uma linha não apaga o projeto. Testes: `lib/projetos/linhas.test.ts`, `services/projetos-linhas.test.ts`. Sem fluxo de aceite próprio; conferir em produção a contagem de `projetos_linhas` = nº de projetos que tinham linha.
 

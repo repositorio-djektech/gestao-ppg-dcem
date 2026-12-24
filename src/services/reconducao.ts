@@ -131,7 +131,9 @@ export async function obterAvaliacaoReconducao(
       (supabase.from as any)('disciplinas_docentes').select('disciplina_id, docente_id'),
       (supabase.from as any)('egressos').select('id, ano_titulacao, docente_orientador_id'),
       (supabase.from as any)('discentes').select('id, docente_orientador_id'),
-      (supabase.from as any)('avaliacao_notas_corte').select('ano_avaliacao, nota_corte'),
+      (supabase.from as any)('avaliacao_notas_corte').select(
+        'ano_avaliacao, nota_corte, pdq_ano_inicio, pdq_ano_fim',
+      ),
     ])
 
     const erroEncontrado = [
@@ -174,6 +176,9 @@ export async function obterAvaliacaoReconducao(
           Number(n.ano_avaliacao),
           Number(n.nota_corte),
         ]),
+      ),
+      periodosPdqPorAno: Object.fromEntries(
+        ((notasRes.data || []) as any[]).map((n) => [Number(n.ano_avaliacao), n]),
       ),
       notaCorte: opcoes.notaCorte ?? (await obterNotaCorte(anoAvaliacao)),
       anoAvaliacao,

@@ -64,7 +64,7 @@ import {
 import { obterAvaliacaoReconducao } from '@/services/reconducao'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useAuth } from '@/hooks/use-auth'
-import { janelaAvaliacaoDocente } from '@/lib/reconducao/calculo'
+import { janelaAvaliacaoDocente, janelaPdq } from '@/lib/reconducao/calculo'
 import { restringirRelatorioReconducaoAoDocente } from '@/lib/reconducao/escopo-docente'
 import { imprimirRelatorioReconducaoViaIframe } from '@/lib/reconducao/imprimirReconducaoIframe'
 import type {
@@ -378,8 +378,8 @@ export default function Reconducao({ carregarDadosFn }: ReconducaoProps = {}) {
               <span className="font-semibold text-slate-700">Avaliação: </span>
               <span>
                 {relatorio?.avaliacao?.ano_avaliacao ?? anoAvaliacao} (produção{' '}
-                {relatorio?.quadrienio.ano_inicio ?? anoInicioSel}–
-                {relatorio?.quadrienio.ano_fim ?? anoFimSel})
+                {relatorio?.avaliacao?.pdq_ano_inicio ?? janelaPdq(anoAvaliacao).anoInicio}–
+                {relatorio?.avaliacao?.pdq_ano_fim ?? janelaPdq(anoAvaliacao).anoFim})
               </span>
             </div>
           </div>
@@ -981,14 +981,11 @@ export default function Reconducao({ carregarDadosFn }: ReconducaoProps = {}) {
               <SelectValue placeholder="Ano da avaliação" />
             </SelectTrigger>
             <SelectContent>
-              {opcoesAnoAvaliacao.map((a) => {
-                const j = janelaAvaliacaoDocente(a)
-                return (
-                  <SelectItem key={a} value={String(a)}>
-                    {a} (produção {j.anoInicio}–{j.anoFim})
-                  </SelectItem>
-                )
-              })}
+              {opcoesAnoAvaliacao.map((a) => (
+                <SelectItem key={a} value={String(a)}>
+                  {a}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

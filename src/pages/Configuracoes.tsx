@@ -50,7 +50,7 @@ import {
   salvarNotaCorte,
   type NotaCorte,
 } from '@/services/notas-corte'
-import { janelaAvaliacaoDocente } from '@/lib/reconducao/calculo'
+import { janelaPdq } from '@/lib/reconducao/calculo'
 import { anosDoPeriodo, rotuloPeriodo, type PeriodoAvaliacao } from '@/lib/periodos/periodo'
 
 interface FormPeriodo {
@@ -97,6 +97,8 @@ export default function Configuracoes() {
     ano: string
     nota: string
     observacao: string
+    pdqInicio: string
+    pdqFim: string
     novo: boolean
   } | null>(null)
   const [salvandoNota, setSalvandoNota] = useState(false)
@@ -121,6 +123,8 @@ export default function Configuracoes() {
       ano: String(proximo),
       nota: String(NOTA_CORTE_PADRAO),
       observacao: '',
+      pdqInicio: '',
+      pdqFim: '',
       novo: true,
     })
   }
@@ -128,8 +132,16 @@ export default function Configuracoes() {
   const salvarNota = async () => {
     if (!formNota) return
     setSalvandoNota(true)
+    const ano = Number(formNota.ano)
+    const padrao = janelaPdq(ano)
+    const inicio = Number(formNota.pdqInicio || padrao.anoInicio)
+    const fim = Number(formNota.pdqFim || padrao.anoFim)
+    // Igual ao padrão grava vazio, para o ano continuar seguindo a regra
+    const ehPadrao = inicio === padrao.anoInicio && fim === padrao.anoFim
     const nota = {
-      anoAvaliacao: Number(formNota.ano),
+      pdqAnoInicio: ehPadrao ? null : inicio,
+      pdqAnoFim: ehPadrao ? null : fim,
+      anoAvaliacao: ano,
       notaCorte: Number(formNota.nota.replace(',', '.')),
       observacao: formNota.observacao.trim(),
     }
@@ -140,7 +152,11 @@ export default function Configuracoes() {
         acao: formNota.novo ? 'criar' : 'editar',
         entidade: 'avaliacao_notas_corte',
         entidade_id: nota.anoAvaliacao,
-        detalhes: { ano_avaliacao: nota.anoAvaliacao, nota_corte: nota.notaCorte },
+        detalhes: {
+          ano_avaliacao: nota.anoAvaliacao,
+          nota_corte: nota.notaCorte,
+          pdq_periodo: `${inicio}–${fim}`,
+        },
       },
     )
     setSalvandoNota(false)
@@ -428,11 +444,13 @@ export default function Configuracoes() {
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
-            <CardTitle>Avaliação do docente: nota de corte do PDQ</CardTitle>
+            <CardTitle>Avaliação do docente: período e nota de corte do PDQ</CardTitle>
             <CardDescription>
-              A avaliação do docente é anual (IN 02/2026) e usa os 4 anos civis anteriores ao ano da
-              avaliação. O PDQ (2 × ATD + DPIDE1 + DPTDE1) precisa alcançar a nota de corte que o
-              Colegiado define a cada ano. Ano sem nota cadastrada usa {NOTA_CORTE_PADRAO}.
+              A avaliação do docente é anual (IN 02/2026). O PDQ (2 × ATD + DPIDE1 + DPTDE1) precisa
+              alcançar a nota de corte que o Colegiado define a cada ano. A produção do PDQ é, por
+              padrão, a dos 3 anos anteriores e do ano da avaliação, e pode ser editada por ano. Os
+              critérios de orientação, disciplina e projeto usam os 4 anos anteriores. Ano sem nota
+              cadastrada usa {NOTA_CORTE_PADRAO}.
             </CardDescription>
           </div>
           {podeEditar && (
@@ -452,7 +470,7 @@ export default function Configuracoes() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Ano da avaliação</TableHead>
-                  <TableHead>Produção considerada</TableHead>
+                  <TableHead>Produção do PDQ</TableHead>
                   <TableHead className="text-center">Nota de corte</TableHead>
                   <TableHead>Observação</TableHead>
                   {podeEditar && <TableHead className="text-right">Ações</TableHead>}
@@ -460,7 +478,10 @@ export default function Configuracoes() {
               </TableHeader>
               <TableBody>
                 {notas.map((n) => {
-                  const j = janelaAvaliacaoDocente(n.anoAvaliacao)
+                  const j = janelaPdq(n.anoAvaliacao, {
+                    pdq_ano_inicio: n.pdqAnoInicio,
+                    pdq_ano_fim: n.pdqAnoFim,
+                  })
                   return (
                     <TableRow key={n.anoAvaliacao}>
                       <TableCell className="font-medium">{n.anoAvaliacao}</TableCell>
@@ -480,6 +501,8 @@ export default function Configuracoes() {
                                 ano: String(n.anoAvaliacao),
                                 nota: String(n.notaCorte),
                                 observacao: n.observacao,
+                                pdqInicio: String(j.anoInicio),
+                                pdqFim: String(j.anoFim),
                                 novo: false,
                               })
                             }
@@ -545,6 +568,30 @@ export default function Configuracoes() {
                     step="0.001"
                     value={formNota.nota}
                     onChange={(e) => setFormNota({ ...formNota, nota: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pdq-inicio">Produção do PDQ de</Label>
+                  <Input
+                    id="pdq-inicio"
+                    type="number"
+                    inputMode="numeric"
+                    value={formNota.pdqInicio}
+                    placeholder={String(janelaPdq(Number(formNota.ano)).anoInicio)}
+                    onChange={(e) => setFormNota({ ...formNota, pdqInicio: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pdq-fim">até</Label>
+                  <Input
+                    id="pdq-fim"
+                    type="number"
+                    inputMode="numeric"
+                    value={formNota.pdqFim}
+                    placeholder={String(janelaPdq(Number(formNota.ano)).anoFim)}
+                    onChange={(e) => setFormNota({ ...formNota, pdqFim: e.target.value })}
                   />
                 </div>
               </div>
