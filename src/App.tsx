@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { AvisoVersaoNova } from '@/components/versao/AvisoVersaoNova'
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -112,6 +113,7 @@ const App = () => {
               <KeepAlive />
               <Toaster />
               <Sonner position="top-right" />
+              <AvisoVersaoNova />
               <Routes>
                 <Route path="/login" element={<Login />} />
                 <Route path="/esqueci-senha" element={<EsqueciSenha />} />

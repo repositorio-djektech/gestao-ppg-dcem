@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 // @ts-expect-error - uidPlugin is a custom plugin
 import uidPlugin from './vite-plugin-react-uid'
+import { pluginVersao, VERSAO_APP } from './vite-plugin-versao'
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -26,8 +27,9 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  plugins: [mode === 'development' ? uidPlugin() : undefined, react()].filter(Boolean),
+  plugins: [mode === 'development' ? uidPlugin() : undefined, react(), pluginVersao()].filter(Boolean),
   define: {
+    __APP_VERSION__: JSON.stringify(VERSAO_APP),
     'process.env.NODE_ENV': JSON.stringify(mode ?? process.env.NODE_ENV ?? 'production'),
   },
   resolve: {
