@@ -67,3 +67,21 @@ describe('migração docente_avaliador (D-54)', () => {
     expect(sql).toContain("RETURN 'senha_pendente'")
   })
 })
+
+describe('migração reset_senha_coordenacao (D-60)', () => {
+  const sql = readFileSync(
+    resolve(__dirname, '../../supabase/migrations/20261225120000_reset_senha_coordenacao.sql'),
+    'utf8',
+  )
+
+  it('coordenador abre pedido e recebe senha provisória; suporte não', () => {
+    expect(sql.match(/p\.role IN \('docente', 'auxiliar', 'coordenador'\)/g)).toHaveLength(2)
+    expect(sql).toContain("v_alvo.role NOT IN ('docente', 'auxiliar', 'coordenador')")
+  })
+
+  it('a troca é obrigatória para o coordenador e preserva o avaliador (D-54)', () => {
+    expect(sql).toContain("v_pendente IS NOT NULL AND v_role <> 'suporte'")
+    expect(sql).toMatch(/IF coalesce\(v_avaliador, false\) THEN\s+RETURN 'capes'/)
+    expect(sql).toContain('OR v_autor.senha_provisoria_em IS NOT NULL')
+  })
+})

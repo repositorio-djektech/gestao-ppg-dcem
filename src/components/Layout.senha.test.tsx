@@ -62,10 +62,20 @@ describe('Layout com senha provisória pendente (D-48)', () => {
     expect(screen.getByText('Docentes')).not.toBeNull()
   })
 
-  it('coordenador nunca fica preso, mesmo com a marca preenchida', () => {
+  it('coordenador com senha provisória também é obrigado a trocar (D-60)', () => {
     auth.role = 'coordenador'
     auth.profile = {
       role: 'coordenador',
+      senha_provisoria_em: '2026-12-18T10:00:00Z',
+    }
+    montar('/docentes')
+    expect(screen.getByText('Trocar senha')).not.toBeNull()
+  })
+
+  it('suporte nunca fica preso, mesmo com a marca preenchida', () => {
+    auth.role = 'suporte'
+    auth.profile = {
+      role: 'suporte',
       senha_provisoria_em: '2026-12-18T10:00:00Z',
     }
     montar('/docentes')

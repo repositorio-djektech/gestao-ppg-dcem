@@ -8,20 +8,20 @@ export function podeGerarSenhaProvisoria(role: Role | null | undefined): boolean
   return role === 'suporte' || role === 'coordenador'
 }
 
-/** Quem recebe senha provisória: só docente e auxiliar, nunca a própria conta (D-48). */
+/** Quem recebe senha provisória: docente, auxiliar e coordenador, nunca a própria conta (D-60). */
 export function podeReceberSenhaProvisoria(alvo: { role: string }, ehVoce: boolean): boolean {
-  return !ehVoce && (alvo.role === 'docente' || alvo.role === 'auxiliar')
+  return !ehVoce && ['docente', 'auxiliar', 'coordenador'].includes(alvo.role)
 }
 
 /**
- * Troca obrigatória (D-48): `senha_provisoria_em` preenchida em docente, auxiliar ou avaliador.
- * Suporte e coordenador nunca ficam presos (o banco também ignora a marca neles).
+ * Troca obrigatória (D-48, D-60): `senha_provisoria_em` preenchida em qualquer conta, menos a de
+ * suporte, que nunca fica presa (o banco também ignora a marca nela).
  */
 export function trocaDeSenhaObrigatoria(
   perfil: { role?: string | null; senha_provisoria_em?: string | null } | null | undefined,
 ): boolean {
   if (!perfil?.senha_provisoria_em) return false
-  return perfil.role !== 'suporte' && perfil.role !== 'coordenador'
+  return perfil.role !== 'suporte'
 }
 
 /** Valida a senha nova. Devolve a mensagem de erro, ou null se estiver tudo certo. */

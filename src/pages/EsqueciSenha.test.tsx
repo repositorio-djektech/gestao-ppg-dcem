@@ -54,7 +54,7 @@ describe('EsqueciSenha (D-48)', () => {
     fireEvent.change(campo(), { target: { value: 'ninguem@exemplo.com' } })
     enviar()
     expect((await screen.findByRole('status')).textContent).toMatch(
-      /Se os dados informados corresponderem a uma conta de docente ou auxiliar/,
+      /Se os dados informados corresponderem a uma conta de docente, auxiliar ou coordenação/,
     )
   })
 

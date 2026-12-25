@@ -79,8 +79,8 @@ export default function EsqueciSenha() {
             </CardTitle>
             {!enviado && (
               <CardDescription className="text-center text-xs">
-                Informe o e-mail do seu cadastro ou o seu CPF. A coordenação recebe o pedido e
-                informa uma senha provisória.
+                Informe o e-mail do seu cadastro ou o seu CPF. A coordenação ou o suporte recebe o
+                pedido e informa uma senha provisória.
               </CardDescription>
             )}
           </CardHeader>
@@ -91,9 +91,9 @@ export default function EsqueciSenha() {
                 <div className="flex gap-3">
                   <MailCheck className="h-8 w-8 shrink-0 text-emerald-600" aria-hidden="true" />
                   <p role="status" className="text-sm">
-                    Se os dados informados corresponderem a uma conta de docente ou auxiliar, a
-                    coordenação foi avisada e vai informar uma senha provisória. Use-a para entrar:
-                    o sistema pedirá que você crie uma nova senha.
+                    Se os dados informados corresponderem a uma conta de docente, auxiliar ou
+                    coordenação, o pedido foi registrado e você vai receber uma senha provisória.
+                    Use-a para entrar: o sistema pedirá que você crie uma nova senha.
                   </p>
                 </div>
                 <Button asChild className="h-10 w-full">

@@ -16,16 +16,18 @@ describe('senha provisória (D-48)', () => {
     }
   })
 
-  it('só docente e auxiliar recebem, e nunca a própria conta', () => {
+  it('docente, auxiliar e coordenador recebem, e nunca a própria conta (D-60)', () => {
     expect(podeReceberSenhaProvisoria({ role: 'docente' }, false)).toBe(true)
     expect(podeReceberSenhaProvisoria({ role: 'auxiliar' }, false)).toBe(true)
+    expect(podeReceberSenhaProvisoria({ role: 'coordenador' }, false)).toBe(true)
     expect(podeReceberSenhaProvisoria({ role: 'docente' }, true)).toBe(false)
-    for (const role of ['suporte', 'coordenador', 'capes']) {
+    expect(podeReceberSenhaProvisoria({ role: 'coordenador' }, true)).toBe(false)
+    for (const role of ['suporte', 'capes']) {
       expect(podeReceberSenhaProvisoria({ role }, false)).toBe(false)
     }
   })
 
-  it('troca obrigatória: marca preenchida em docente/auxiliar, nunca em suporte/coordenador', () => {
+  it('troca obrigatória: marca preenchida em docente/auxiliar/coordenador, nunca em suporte', () => {
     const marca = '2026-12-18T10:00:00Z'
     expect(trocaDeSenhaObrigatoria({ role: 'docente', senha_provisoria_em: marca })).toBe(true)
     expect(trocaDeSenhaObrigatoria({ role: 'auxiliar', senha_provisoria_em: marca })).toBe(true)
@@ -34,7 +36,7 @@ describe('senha provisória (D-48)', () => {
         role: 'coordenador',
         senha_provisoria_em: marca,
       }),
-    ).toBe(false)
+    ).toBe(true)
     expect(trocaDeSenhaObrigatoria({ role: 'suporte', senha_provisoria_em: marca })).toBe(false)
     expect(trocaDeSenhaObrigatoria({ role: 'docente', senha_provisoria_em: null })).toBe(false)
     expect(trocaDeSenhaObrigatoria(null)).toBe(false)
